@@ -68,6 +68,7 @@ export interface RoutedCommand {
 
 export interface ActionReceipt {
   actionId: string; intent: Intent; summary: string; affectedArea: string;
+  actions: ActionType[];
   previousState: AppState; nextState: AppState; timestamp: string; undoable: boolean;
   status: "completed" | "preview" | "prepared" | "undone";
 }

@@ -9,7 +9,7 @@ test("compound command changes security, timeframe and right panel", () => {
   const command = routeCommand("打开 AMD，切到 3 个月，右侧切到资金");
   assert.equal(command.intent, "MUTATE_UI"); assert.deepEqual(command.actions.map((item) => item.type), ["OPEN_SECURITY", "SET_TIME_RANGE", "SET_RIGHT_PANEL"]);
   const result = executeCommand(createInitialState(), command, [], "2026-07-20T10:00:00+08:00");
-  assert.equal(result.state.workspace.selectedSymbol, "AMD"); assert.equal(result.state.workspace.timeframe, "3月"); assert.equal(result.state.workspace.rightPanel, "资金"); assert.equal(result.receipts.length, 3);
+  assert.equal(result.state.workspace.selectedSymbol, "AMD"); assert.equal(result.state.workspace.timeframe, "3月"); assert.equal(result.state.workspace.rightPanel, "资金"); assert.equal(result.receipts.length, 1); assert.deepEqual(result.receipts[0].actions, ["OPEN_SECURITY", "SET_TIME_RANGE", "SET_RIGHT_PANEL"]);
 });
 
 test("comparison and since-last commands land in center canvas", () => {

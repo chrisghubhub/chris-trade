@@ -121,16 +121,19 @@ export function executeCommand(inputState: AppState, command: RoutedCommand, his
       }
       state = clone(target.previousState);
       state.workspace.inlineResult = makeInline("已撤销", `已恢复：${target.summary}`, [`区域：${target.affectedArea}`, `动作：${target.actionId}`]);
-      receipts.push({ actionId: `act-${Date.now()}-${index}`, intent: "UNDO_ACTION", summary: `撤销：${target.summary}`, affectedArea: target.affectedArea, previousState: clone(inputState), nextState: clone(state), timestamp, undoable: false, status: "completed" });
+      receipts.push({ actionId: `act-${Date.now()}-${index}`, intent: "UNDO_ACTION", actions: ["UNDO_LAST_ACTION"], summary: `撤销：${target.summary}`, affectedArea: target.affectedArea, previousState: clone(inputState), nextState: clone(state), timestamp, undoable: false, status: "completed" });
       return { state, receipts, undoneActionId: target.actionId };
     }
 
-    const previousState = clone(state);
     state = applyAction(state, action);
-    const actionId = `act-${Date.now()}-${index}`;
-    const preview = action.payload?.preview === true;
-    const prepared = action.type === "PREPARE_ORDER_DRAFT";
-    receipts.push({ actionId, intent: command.intent, summary: `${command.summary} · ${action.type}`, affectedArea: affectedArea(action.type), previousState, nextState: clone(state), timestamp, undoable: isUndoable(action), status: preview ? "preview" : prepared ? "prepared" : "completed" });
+  }
+
+  if (command.actions.length) {
+    const actionId = `act-${Date.now()}`;
+    const areas = [...new Set(command.actions.map((item) => affectedArea(item.type)))].join("、");
+    const preview = command.actions.some((item) => item.payload?.preview === true);
+    const prepared = command.actions.some((item) => item.type === "PREPARE_ORDER_DRAFT");
+    receipts.push({ actionId, intent: command.intent, actions: command.actions.map((item) => item.type), summary: command.summary, affectedArea: areas, previousState: clone(inputState), nextState: clone(state), timestamp, undoable: command.actions.some(isUndoable), status: preview ? "preview" : prepared ? "prepared" : "completed" });
     if (state.workspace.inlineResult) state.workspace.inlineResult.actionId = actionId;
   }
   return { state, receipts };

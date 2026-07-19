@@ -1,0 +1,53 @@
+import type { AppState, ProjectState, Stock } from "./types";
+
+export const stocks: Stock[] = [
+  { symbol: "NVDA", name: "NVIDIA", price: 182.42, change: 2.84, sector: "AI 芯片", pe: 42.6, epsRevision: 6.4, marketCap: "4.45T", volume: "188.3M" },
+  { symbol: "AMD", name: "AMD", price: 168.73, change: 1.92, sector: "计算平台", pe: 36.8, epsRevision: 3.1, marketCap: "273.4B", volume: "64.2M" },
+  { symbol: "AVGO", name: "Broadcom", price: 351.16, change: -0.62, sector: "网络芯片", pe: 38.2, epsRevision: 4.8, marketCap: "1.65T", volume: "25.9M" },
+  { symbol: "TSM", name: "台积电 ADR", price: 264.18, change: 1.37, sector: "先进制程", pe: 28.4, epsRevision: 2.7, marketCap: "1.37T", volume: "19.8M" },
+  { symbol: "ASML", name: "ASML", price: 1284.92, change: -1.16, sector: "光刻设备", pe: 41.9, epsRevision: 1.4, marketCap: "504.8B", volume: "1.6M" },
+  { symbol: "VRT", name: "Vertiv", price: 173.55, change: 3.21, sector: "数据中心电力", pe: 44.3, epsRevision: 7.2, marketCap: "65.2B", volume: "8.4M" },
+  { symbol: "CEG", name: "Constellation", price: 312.64, change: 1.48, sector: "数据中心能源", pe: 31.2, epsRevision: 4.1, marketCap: "97.3B", volume: "3.2M" },
+  { symbol: "ANET", name: "Arista Networks", price: 146.28, change: 2.12, sector: "数据中心网络", pe: 39.7, epsRevision: 5.6, marketCap: "183.7B", volume: "6.8M" },
+];
+
+export const stockBySymbol = Object.fromEntries(stocks.map((stock) => [stock.symbol, stock]));
+
+const projects: ProjectState[] = [
+  {
+    id: "ai-us", name: "美国 AI 投资主线", thesis: "跟踪 AI 计算、网络、先进制程与数据中心基础设施的盈利兑现。",
+    watchlist: ["NVDA", "AMD", "AVGO", "TSM", "ASML", "VRT"],
+    monitoringRules: ["云厂商 CapEx 指引变化", "Blackwell 交付与先进封装产能", "估值扩张快于盈利上修时提醒"],
+    memory: ["用户偏好：先看反证，再看强化证据"],
+    activity: [{ id: "seed-1", type: "system", summary: "系统更新了 3 条自上次访问以来的变化", timestamp: "2026-07-19T09:30:00+08:00" }],
+    lastVisitedAt: "2026-07-18T18:40:00+08:00", sinceLastCount: 4,
+  },
+  {
+    id: "quality-growth", name: "高质量科技增长", thesis: "寻找自由现金流强、竞争优势明确且盈利预期稳定上修的科技公司。",
+    watchlist: ["AVGO", "ASML", "NVDA", "ANET"],
+    monitoringRules: ["自由现金流转化率低于 80%", "竞争份额出现连续两个季度下滑"],
+    memory: ["用户确认保存：不因单日价格波动改变长期判断"],
+    activity: [{ id: "seed-2", type: "user", summary: "用户保存了质量增长筛选标准", timestamp: "2026-07-16T15:10:00+08:00" }],
+    lastVisitedAt: "2026-07-16T15:10:00+08:00", sinceLastCount: 7,
+  },
+];
+
+export function createInitialState(): AppState {
+  return {
+    currentProjectId: "ai-us",
+    projects: structuredClone(projects),
+    workspace: {
+      selectedSymbol: "NVDA", timeframe: "1月", rightPanel: "盘口", bottomTab: "持仓",
+      canvasMode: "chart", comparisonSymbols: ["NVDA", "AMD"], chartRevision: 0,
+      highlightedEvents: true, watchlistPreview: null, orderDraft: null, orderModalOpen: false,
+      inlineResult: null, projectDrawerOpen: false, researchDrawerOpen: false, researchTab: "总览",
+    },
+  };
+}
+
+export const sinceLastEvents = [
+  { kind: "新发生", time: "今天 11:24", title: "合作伙伴更新 Blackwell 机架级交付节奏", detail: "交付瓶颈进一步转向数据中心电力与网络侧。", tone: "positive" },
+  { kind: "已更新", time: "今天 10:58", title: "云厂商资本开支样本上修", detail: "加权 CapEx 增速由 27% 调整为 31%。", tone: "positive" },
+  { kind: "已失效", time: "今天 09:20", title: "HBM 交付延期传闻", detail: "已被两份供应链更新否定，不再进入当前判断。", tone: "muted" },
+  { kind: "尚待验证", time: "今天 08:15", title: "先进封装月产能继续上调", detail: "目前只有渠道数据，等待公司月度数据验证。", tone: "warning" },
+];

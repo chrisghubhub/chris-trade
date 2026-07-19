@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { directCommand, executeCommand } from "../app/lib/action-executor";
+import { createInitialState } from "../app/lib/demo-data";
+import { routeCommand } from "../app/lib/intent-router";
+import type { ActionReceipt } from "../app/lib/types";
+
+test("compound command changes security, timeframe and right panel", () => {
+  const command = routeCommand("打开 AMD，切到 3 个月，右侧切到资金");
+  assert.equal(command.intent, "MUTATE_UI"); assert.deepEqual(command.actions.map((item) => item.type), ["OPEN_SECURITY", "SET_TIME_RANGE", "SET_RIGHT_PANEL"]);
+  const result = executeCommand(createInitialState(), command, [], "2026-07-20T10:00:00+08:00");
+  assert.equal(result.state.workspace.selectedSymbol, "AMD"); assert.equal(result.state.workspace.timeframe, "3月"); assert.equal(result.state.workspace.rightPanel, "资金"); assert.equal(result.receipts.length, 3);
+});
+
+test("comparison and since-last commands land in center canvas", () => {
+  const compare = executeCommand(createInitialState(), routeCommand("比较 NVDA 和 AMD 最近三个月的盈利上修和估值"));
+  assert.equal(compare.state.workspace.canvasMode, "comparison"); assert.equal(compare.state.workspace.timeframe, "3月");
+  const since = executeCommand(compare.state, routeCommand("我离开后发生了什么？"), compare.receipts);
+  assert.equal(since.state.workspace.canvasMode, "since-last");
+});
+
+test("watchlist preview applies real symbols and undo restores previous list", () => {
+  const initial = createInitialState();
+  const preview = executeCommand(initial, routeCommand("把左侧换成美国 AI 基础设施，但保留我的当前持仓"));
+  assert.ok(preview.state.workspace.watchlistPreview); assert.deepEqual(initial.projects[0].watchlist, preview.state.projects[0].watchlist);
+  const applyCommand = directCommand("应用自选变更", "MUTATE_UI", [{ type: "REPLACE_WATCHLIST", placement: "LEFT_PANEL_PREVIEW", payload: { preview: false, title: "美国 AI 基础设施", symbols: preview.state.workspace.watchlistPreview!.nextSymbols } }]);
+  const applied = executeCommand(preview.state, applyCommand, preview.receipts);
+  assert.ok(applied.state.projects[0].watchlist.includes("CEG")); assert.ok(applied.state.projects[0].watchlist.includes("ANET"));
+  const history: ActionReceipt[] = [...preview.receipts, ...applied.receipts];
+  const undone = executeCommand(applied.state, routeCommand("撤销刚才的变更"), history);
+  assert.deepEqual(undone.state.projects[0].watchlist, initial.projects[0].watchlist); assert.equal(undone.undoneActionId, applied.receipts[0].actionId);
+});
+
+test("project save updates memory and monitoring rules", () => {
+  const result = executeCommand(createInitialState(), routeCommand("保存到当前项目，下次重点提醒反证"));
+  assert.ok(result.state.projects[0].memory.includes("保存当前分析结论与上下文")); assert.ok(result.state.projects[0].monitoringRules.includes("反证风险优先")); assert.equal(result.state.workspace.projectDrawerOpen, true);
+});
+
+test("trade language only prepares a draft until independent confirm action", () => {
+  const prepared = executeCommand(createInitialState(), routeCommand("准备买入100股NVDA"));
+  assert.equal(prepared.state.workspace.orderDraft?.quantity, 100); assert.equal(prepared.state.workspace.orderModalOpen, true); assert.equal(prepared.state.workspace.bottomTab, "持仓");
+  const confirm = directCommand("独立确认模拟订单", "TRADE_PREPARE", [{ type: "CONFIRM_ORDER_DRAFT", placement: "INLINE_CHAT_CARD" }]);
+  const submitted = executeCommand(prepared.state, confirm, prepared.receipts);
+  assert.equal(submitted.state.workspace.orderModalOpen, false); assert.equal(submitted.state.workspace.bottomTab, "委托");
+});

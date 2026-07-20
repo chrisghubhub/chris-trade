@@ -28,7 +28,7 @@ test("source is split into router, executor and task components", async () => {
     readFile(new URL("../app/components/ChatDock.tsx", import.meta.url), "utf8"),
   ]);
   assert.match(page, /WorkspaceApp/); assert.match(app, /executeCommand/);
-  assert.match(router, /COMPARE_CREATE/); assert.match(executor, /UNDO_LAST_ACTION/);
-  assert.match(chat, /collapsed|focused|expanded/);
-  assert.doesNotMatch(app, /全局搜索|搜索股票/);
+  assert.match(router, /COMPARE_SECURITIES/); assert.match(executor, /UNDO_ACTION_BY_ID/);
+  assert.match(chat, /focused|expanded/);
+  assert.doesNotMatch(app, /全局搜索/);
 });

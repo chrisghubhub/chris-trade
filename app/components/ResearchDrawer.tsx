@@ -1,8 +1,12 @@
+"use client";
+
+import { useState } from "react";
 import type { Stock } from "../lib/types";
 
 export function ResearchDrawer({ stock, tab, onTab, onClose }: { stock: Stock; tab: string; onTab: (tab: string) => void; onClose: () => void }) {
+  const [showBasis, setShowBasis] = useState(false);
   const tabs = ["总览", "关键变化", "最新消息", "基础分析", "风险", "来源"];
-  return <div className="research-layer"><button type="button" className="research-scrim" aria-label="关闭完整分析" onClick={onClose} /><section className="research-drawer"><header><div><small>FULL RESEARCH · {stock.symbol} · 模拟数据</small><h2>{stock.name} 完整分析</h2><p>仅在用户主动查看完整研究时展开。</p></div><div><span>Demo 置信度示意</span><button type="button" title="置信度来自示例证据的一致性、时效性与来源层级，不代表真实概率。">依据说明 ⓘ</button><button type="button" onClick={onClose}>收起 ↓</button></div></header><nav>{tabs.map((item) => <button type="button" key={item} className={item === tab ? "active" : ""} onClick={() => onTab(item)}>{item}</button>)}</nav><div className="research-content">{tab === "来源" ? <SourceDetails /> : <ResearchContent stock={stock} tab={tab} />}</div></section></div>;
+  return <div className="research-layer"><button type="button" className="research-scrim" aria-label="关闭完整分析" onClick={onClose} /><section className="research-drawer"><header><div><small>FULL RESEARCH · {stock.symbol} · 模拟数据</small><h2>{stock.name} 完整分析</h2><p>仅在用户主动查看完整研究时展开。</p></div><div><span>Demo 置信度示意</span><button type="button" aria-expanded={showBasis} onClick={() => setShowBasis((value) => !value)}>依据说明 ⓘ</button><button type="button" onClick={onClose}>收起 ↓</button>{showBasis && <aside className="basis-popover"><b>置信度依据</b><p>综合示例证据的一致性、时效性、来源层级与冲突状态；它不是统计概率，也不代表投资建议。</p></aside>}</div></header><nav>{tabs.map((item) => <button type="button" key={item} className={item === tab ? "active" : ""} onClick={() => onTab(item)}>{item}</button>)}</nav><div className="research-content">{tab === "来源" ? <SourceDetails /> : <ResearchContent stock={stock} tab={tab} />}</div></section></div>;
 }
 
 function ResearchContent({ stock, tab }: { stock: Stock; tab: string }) {

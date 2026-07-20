@@ -1,19 +1,24 @@
 import type { AppState } from "./types";
 
-const STORAGE_KEY = "argus-demo-state-v3";
+const STORAGE_KEY = "argus-demo-state-v4";
+
+interface DurableState {
+  currentProjectId: string;
+  projects: AppState["projects"];
+  workspace: Pick<AppState["workspace"], "selectedSymbol" | "timeframe" | "rightPanel" | "bottomTab">;
+}
 
 export function loadProjectState(fallback: AppState): AppState {
   if (typeof window === "undefined") return fallback;
   try {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
-    return saved ? { ...fallback, ...JSON.parse(saved) } : fallback;
-  } catch {
-    return fallback;
-  }
+    const raw = window.localStorage.getItem(STORAGE_KEY); if (!raw) return fallback;
+    const saved = JSON.parse(raw) as DurableState;
+    return { ...fallback, currentProjectId: saved.currentProjectId ?? fallback.currentProjectId, projects: saved.projects ?? fallback.projects, workspace: { ...fallback.workspace, ...saved.workspace } };
+  } catch { return fallback; }
 }
 
 export function saveProjectState(state: AppState) {
   if (typeof window === "undefined") return;
-  const serializable = { ...state, workspace: { ...state.workspace, orderModalOpen: false, researchDrawerOpen: false, projectDrawerOpen: false } };
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(serializable));
+  const durable: DurableState = { currentProjectId: state.currentProjectId, projects: state.projects, workspace: { selectedSymbol: state.workspace.selectedSymbol, timeframe: state.workspace.timeframe, rightPanel: state.workspace.rightPanel, bottomTab: state.workspace.bottomTab } };
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(durable));
 }

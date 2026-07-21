@@ -1,15 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { BottomTradingDrawer } from "./components/BottomTradingDrawer";
 import { ChatDock } from "./components/ChatDock";
 import { ComparisonView } from "./components/ComparisonView";
 import { DemoDataBadge } from "./components/DemoDataBadge";
 import { EventPopover } from "./components/EventPopover";
+import { EarningsView } from "./components/EarningsView";
 import { InsightView } from "./components/InsightView";
 import { OrderConfirmationModal } from "./components/OrderConfirmationModal";
 import { ProjectDrawer } from "./components/ProjectDrawer";
 import { ResearchDrawer } from "./components/ResearchDrawer";
+import { SecretaryModal } from "./components/SecretaryModal";
 import { SinceLastVisitView } from "./components/SinceLastVisitView";
 import { WatchlistDiffPreview } from "./components/WatchlistDiffPreview";
 import { directCommand, executeCommand } from "./lib/action-executor";
@@ -42,6 +44,9 @@ export default function WorkspaceApp() {
   const [feature, setFeature] = useState<string | null>(null);
   const [tradeDrawerExpanded, setTradeDrawerExpanded] = useState(false);
   const [tradeDrawerExpandedHeight, setTradeDrawerExpandedHeight] = useState(292);
+  const [viewportHeight, setViewportHeight] = useState(900);
+  const focusReturnRef = useRef<HTMLElement | null>(null);
+  const overlayWasOpenRef = useRef(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => { setState(loadProjectState(createInitialState())); setHydrated(true); }, 0);
@@ -49,9 +54,22 @@ export default function WorkspaceApp() {
   }, []);
   useEffect(() => { if (hydrated) saveProjectState(state); }, [state, hydrated]);
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => { if (event.key !== "Escape") return; setFeature(null); setState((current) => ({ ...current, workspace: { ...current.workspace, eventPopover: null, researchDrawerOpen: false, projectDrawerOpen: false, orderModalOpen: false } })); setTradeDrawerExpanded(false); };
-    document.addEventListener("keydown", onKey); return () => document.removeEventListener("keydown", onKey);
+    const onResize = () => setViewportHeight(window.innerHeight); onResize(); window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
   }, []);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key !== "Escape") return; event.preventDefault();
+      if (state.workspace.orderModalOpen) { setOverlay({ orderModalOpen: false }); return; }
+      if (state.workspace.secretaryModalOpen) { setOverlay({ secretaryModalOpen: false }); return; }
+      if (feature) { setFeature(null); return; }
+      if (state.workspace.researchDrawerOpen) { setOverlay({ researchDrawerOpen: false }); return; }
+      if (state.workspace.projectDrawerOpen) { setOverlay({ projectDrawerOpen: false }); return; }
+      if (state.workspace.eventPopover) { setOverlay({ eventPopover: null }); return; }
+      if (state.workspace.inlineResult) { setOverlay({ inlineResult: null }); return; }
+      if (tradeDrawerExpanded) setTradeDrawerExpanded(false);
+    };
+    document.addEventListener("keydown", onKey); return () => document.removeEventListener("keydown", onKey);
+  }, [feature, state.workspace.eventPopover, state.workspace.inlineResult, state.workspace.orderModalOpen, state.workspace.projectDrawerOpen, state.workspace.researchDrawerOpen, state.workspace.secretaryModalOpen, tradeDrawerExpanded]);
 
   const ws = state.workspace;
   const project = state.projects.find((item) => item.id === state.currentProjectId)!;
@@ -62,13 +80,26 @@ export default function WorkspaceApp() {
     setState(result.state);
     setReceipts((current) => [...current.map((receipt) => receipt.actionId === result.undoneActionId ? { ...receipt, status: "undone" as const } : receipt), ...result.receipts]);
   }
-  function task(text: string) { dispatch(routeCommand(text)); }
+  function task(text: string) { dispatch(routeCommand(text, state)); }
   function action(raw: string, intent: Intent, spec: ActionSpec) { dispatch(directCommand(raw, intent, [spec])); }
   const setOverlay = useCallback((patch: Partial<AppState["workspace"]>) => { setState((current) => ({ ...current, workspace: { ...current.workspace, ...patch } })); }, []);
   const dismissInline = useCallback(() => setOverlay({ inlineResult: null }), [setOverlay]);
   function undoAction(actionId: string) { dispatch(directCommand("定向撤销", "UNDO_ACTION", [{ type: "UNDO_ACTION_BY_ID", placement: "INLINE_CHAT_CARD", payload: { actionId } }])); }
-  const tradeDrawerHeight = tradeDrawerExpanded ? tradeDrawerExpandedHeight : 42;
-  const layoutStyle = { "--trade-drawer-height": `${tradeDrawerHeight}px`, "--chat-offset": `${tradeDrawerHeight + 14}px` } as CSSProperties;
+  const maxDrawerHeight = Math.min(420, Math.max(180, viewportHeight - 79 - 300));
+  const tradeDrawerHeight = tradeDrawerExpanded ? Math.min(tradeDrawerExpandedHeight, maxDrawerHeight) : 42;
+  const layoutStyle = { "--trade-drawer-height": `${tradeDrawerHeight}px`, "--chat-composer-height": "76px", "--chat-bottom-gap": "14px", "--chat-offset": `${tradeDrawerHeight + 14}px`, "--canvas-chat-safe-area": "104px", "--right-panel-safe-bottom": "0px", "--minimum-order-ticket-height": "214px" } as CSSProperties;
+  const overlayOpen = Boolean(feature || ws.orderModalOpen || ws.projectDrawerOpen || ws.researchDrawerOpen || ws.secretaryModalOpen);
+  useEffect(() => {
+    if (overlayOpen && !overlayWasOpenRef.current) { focusReturnRef.current = document.activeElement as HTMLElement; window.setTimeout(() => document.querySelector<HTMLElement>("[role='dialog'] button, .project-drawer button, .research-drawer button")?.focus(), 0); }
+    if (!overlayOpen && overlayWasOpenRef.current) focusReturnRef.current?.focus();
+    overlayWasOpenRef.current = overlayOpen;
+  }, [overlayOpen]);
+  const contextCapsules = [
+    { id: "project", label: `Project · ${project.name}` },
+    { id: "symbols", label: ws.context.selectedSymbols.length > 1 ? `${ws.context.selectedSymbols.length} 家公司` : (ws.context.selectedSymbols[0] ?? selected.symbol), removable: ws.context.selectedSymbols.length > 0 },
+    { id: "timeframe", label: ws.timeframe },
+    ...(ws.context.currentGeneratedViewId ? [{ id: "view", label: "当前生成页面", removable: true }] : []),
+  ];
 
   const availablePower = 82640;
   function setPercent(percent: number) { setOrderQty(Math.max(1, Math.floor((availablePower * percent / 100) / selected.price))); }
@@ -77,6 +108,7 @@ export default function WorkspaceApp() {
   return <main className="trading-app semantic-workspace" style={layoutStyle}>
     <DemoDataBadge />
     {feature && <FeatureInfoModal name={feature} onClose={() => setFeature(null)} />}
+    {ws.secretaryModalOpen && <SecretaryModal prompt={ws.secretaryPrompt} onClose={() => setOverlay({ secretaryModalOpen: false })} />}
     {ws.orderDraft && ws.orderModalOpen && <OrderConfirmationModal draft={ws.orderDraft} onCancel={() => action("取消订单草稿","TRADE_PREPARE",{type:"CANCEL_ORDER_DRAFT",placement:"INLINE_CHAT_CARD"})} onConfirm={() => action("独立确认模拟订单","TRADE_PREPARE",{type:"CONFIRM_ORDER_DRAFT",placement:"INLINE_CHAT_CARD"})} />}
     {ws.projectDrawerOpen && <ProjectDrawer projects={state.projects} currentId={state.currentProjectId} onClose={() => setOverlay({projectDrawerOpen:false})} onSwitch={(id) => action("切换 Project","PROJECT_ACTION",{type:"OPEN_PROJECT",placement:"PROJECT_PANEL",payload:{projectId:id}})} />}
     {ws.researchDrawerOpen && <ResearchDrawer stock={selected} tab={ws.researchTab} onClose={() => setOverlay({researchDrawerOpen:false})} onTab={(tab) => setOverlay({researchTab:tab})} />}
@@ -88,19 +120,20 @@ export default function WorkspaceApp() {
       <aside className="left-panel panel"><button type="button" className="panel-heading project-heading" onClick={()=>setOverlay({projectDrawerOpen:true})}><div><small>PROJECT · {project.id}</small><h2>{project.name}</h2></div><span>›</span></button><div className="project-meta"><span>{project.watchlist.length} 个标的</span><span className="sync">AI 持续整理</span></div><div className="watch-head"><span>标的</span><span>最新价 / 涨跌</span></div><div className="watch-list">{project.watchlist.map((symbol)=>{const stock=stockBySymbol[symbol];return <button type="button" key={symbol} className={`watch-row ${selected.symbol===symbol?"selected":""}`} onClick={()=>action(`打开 ${symbol}`,"SEARCH_ENTITY",{type:"OPEN_SECURITY",placement:"CENTER_CANVAS",payload:{symbol}})}><span className={`logo logo-${symbol.toLowerCase()}`}>{symbol[0]}</span><span className="stock-name"><b>{symbol}</b><small>{stock.name} · {stock.sector}</small></span><span className="stock-price"><b>{stock.price.toFixed(2)}</b><small className={stock.change>=0?"up":"down"}>{stock.change>=0?"+":""}{stock.change.toFixed(2)}%</small></span></button>})}</div><div className="left-insight"><span className="spark">✦</span><div><b>上下文触发点</b><p>VRT 量价共振进入自选前列。</p></div><button type="button" onClick={()=>task("解释 VRT 今日变化")}>解释</button></div>{ws.watchlistPreview&&<WatchlistDiffPreview preview={ws.watchlistPreview} onCancel={()=>action("取消自选预览","MODIFY_WORKSPACE",{type:"CLEAR_PREVIEW",placement:"LEFT_PANEL_PREVIEW"})} onApply={()=>action("应用美国 AI 基础设施自选","MODIFY_WORKSPACE",{type:"REPLACE_WATCHLIST",placement:"LEFT_PANEL_PREVIEW",payload:{preview:false,title:ws.watchlistPreview!.title,symbols:ws.watchlistPreview!.nextSymbols}})} />}</aside>
 
       <section className={`center-stage canvas-${ws.canvasMode}`}>
-        {ws.canvasMode==="comparison" ? <ComparisonView symbols={ws.comparisonSymbols} timeframe={ws.timeframe} onBack={()=>action("返回行情","NAVIGATE_VIEW",{type:"RETURN_CHART",placement:"CENTER_CANVAS"})}/>
+        {ws.canvasMode==="comparison" ? <ComparisonView symbols={ws.comparisonSymbols} timeframe={ws.timeframe} pinned={Boolean(ws.context.currentGeneratedViewId && ws.context.pinnedGeneratedViewIds.includes(ws.context.currentGeneratedViewId))} onSave={()=>action("保存当前比较页","PROJECT_ACTION",{type:"SAVE_VIEW_TO_PROJECT",placement:"PROJECT_PANEL"})} onPin={()=>action("固定当前比较页","MODIFY_WORKSPACE",{type:"PIN_GENERATED_VIEW",placement:"CENTER_CANVAS"})} onAsk={()=>action("追问此视图","REFERENCE_CONTEXT",{type:"REFERENCE_GENERATED_VIEW",placement:"INLINE_CHAT_CARD"})} onBack={()=>action("返回行情","NAVIGATE_VIEW",{type:"RETURN_CHART",placement:"CENTER_CANVAS"})}/>
+        : ws.canvasMode==="earnings" ? <EarningsView stock={selected} pinned={Boolean(ws.context.currentGeneratedViewId && ws.context.pinnedGeneratedViewIds.includes(ws.context.currentGeneratedViewId))} onSave={()=>action("保存当前财报页","PROJECT_ACTION",{type:"SAVE_VIEW_TO_PROJECT",placement:"PROJECT_PANEL"})} onPin={()=>action("固定当前财报页","MODIFY_WORKSPACE",{type:"PIN_GENERATED_VIEW",placement:"CENTER_CANVAS"})} onAsk={()=>action("追问此视图","REFERENCE_CONTEXT",{type:"REFERENCE_GENERATED_VIEW",placement:"INLINE_CHAT_CARD"})} onBack={()=>action("返回行情","NAVIGATE_VIEW",{type:"RETURN_CHART",placement:"CENTER_CANVAS"})}/>
         : ws.canvasMode==="since-last" ? <SinceLastVisitView project={project} onBack={()=>action("返回行情","NAVIGATE_VIEW",{type:"RETURN_CHART",placement:"CENTER_CANVAS"})}/>
         : ws.canvasMode==="insight" ? <InsightView kind={ws.insightKind} stock={selected} onBack={()=>action("返回行情","NAVIGATE_VIEW",{type:"RETURN_CHART",placement:"CENTER_CANVAS"})} onResearch={()=>task("打开完整分析")}/>
         : <ChartWorkspace stock={selected} timeframe={ws.timeframe} revision={ws.chartRevision} onTime={(timeframe)=>action(`切换到 ${timeframe}`,"NAVIGATE_VIEW",{type:"SET_TIME_RANGE",placement:"CENTER_CANVAS",payload:{timeframe}})} onTask={task} onFeature={setFeature} />}
         {ws.eventPopover && <EventPopover event={ws.eventPopover} onClose={()=>setOverlay({eventPopover:null})} onFollowUp={()=>task(`${ws.eventPopover!.symbol} 这个事件对基本面有什么影响？`)} onResearch={()=>task("打开完整分析")}/>}
       </section>
 
-      <aside className="right-panel panel"><div className="right-tabs">{rightTabs.map((tab)=><button type="button" key={tab} className={ws.rightPanel===tab?"active":""} onClick={()=>action(`右侧切到${tab}`,"NAVIGATE_VIEW",{type:"SET_RIGHT_PANEL",placement:"RIGHT_PANEL",payload:{panel:tab}})}>{tab}</button>)}</div><div className="right-content">{ws.rightPanel==="盘口"?<OrderBook price={selected.price}/>:ws.rightPanel==="逐笔"?<Trades price={selected.price}/>:ws.rightPanel==="资金"?<FlowPanel/>:ws.rightPanel==="资讯"?<NewsPanel symbol={selected.symbol} onOpen={()=>setFeature("资讯详情")}/>:<EvidencePanel onOpen={()=>task("打开完整分析")}/>}</div><div className="order-ticket"><div className="order-tabs"><button type="button" className={orderSide==="买入"?"buy active":""} onClick={()=>setOrderSide("买入")}>买入</button><button type="button" className={orderSide==="卖出"?"sell active":""} onClick={()=>setOrderSide("卖出")}>卖出</button></div><label><span>委托类型</span><button type="button" className="selectlike" onClick={()=>setFeature("订单类型")}>市价单⌄</button></label><label><span>数量</span><div className="stepper"><button type="button" onClick={()=>setOrderQty(Math.max(1,orderQty-10))}>−</button><input aria-label="订单数量" value={orderQty} onChange={(event)=>setOrderQty(Number(event.target.value)||1)}/><button type="button" onClick={()=>setOrderQty(orderQty+10)}>＋</button></div></label><div className="quick-qty">{[25,50,75,100].map((percent)=><button type="button" key={percent} onClick={()=>setPercent(percent)}>{percent}%</button>)}</div><div className="order-summary"><span>预计金额</span><b>${(selected.price*orderQty).toLocaleString(undefined,{maximumFractionDigits:0})}</b><small>可用购买力 ${availablePower.toLocaleString()}</small></div><button type="button" className={`order-submit ${orderSide==="买入"?"buy":"sell"}`} onClick={prepareManualOrder}>准备{orderSide}草稿（模拟）</button></div></aside>
+      <aside className="right-panel panel"><div className="right-tabs">{rightTabs.map((tab)=><button type="button" key={tab} className={ws.rightPanel===tab?"active":""} onClick={()=>action(`右侧切到${tab}`,"NAVIGATE_VIEW",{type:"SET_RIGHT_PANEL",placement:"RIGHT_PANEL",payload:{panel:tab}})}>{tab}</button>)}</div><div className="right-content">{ws.rightPanel==="盘口"?<OrderBook price={selected.price}/>:ws.rightPanel==="逐笔"?<Trades price={selected.price}/>:ws.rightPanel==="资金"?<FlowPanel/>:ws.rightPanel==="资讯"?<NewsPanel symbol={selected.symbol} onOpen={()=>setFeature("资讯详情")}/>:<EvidencePanel onOpen={()=>task("打开完整分析")}/>}</div><div className="order-ticket"><div className="order-tabs"><button type="button" className={orderSide==="买入"?"buy active":""} onClick={()=>setOrderSide("买入")}>买入</button><button type="button" className={orderSide==="卖出"?"sell active":""} onClick={()=>setOrderSide("卖出")}>卖出</button></div><label><span>委托类型</span><button type="button" className="selectlike" onClick={()=>setFeature("订单类型")}>市价单⌄</button></label><label><span>数量</span><div className="stepper"><button type="button" onClick={()=>setOrderQty(Math.max(1,orderQty-10))}>−</button><input aria-label="订单数量" value={orderQty} onChange={(event)=>setOrderQty(Number(event.target.value)||1)}/><button type="button" onClick={()=>setOrderQty(orderQty+10)}>＋</button></div></label><div className="quick-qty">{[25,50,75,100].map((percent)=><button type="button" key={percent} onClick={()=>setPercent(percent)}>{percent}%</button>)}</div><div className="order-summary"><span>预计金额</span><b>${(selected.price*orderQty).toLocaleString(undefined,{maximumFractionDigits:0})}</b><small>可用购买力 ${availablePower.toLocaleString()}</small></div><button type="button" data-testid="order-submit" className={`order-submit ${orderSide==="买入"?"buy":"sell"}`} onClick={prepareManualOrder}>准备{orderSide}草稿（模拟）</button></div></aside>
     </section>
 
-    <BottomTradingDrawer expanded={tradeDrawerExpanded} height={tradeDrawerHeight} activeTab={ws.bottomTab} tabs={bottomTabs} onToggle={()=>setTradeDrawerExpanded((value)=>!value)} onHeight={setTradeDrawerExpandedHeight} onTab={(tab)=>{ action(`打开${tab}`,"NAVIGATE_VIEW",{type:"SET_BOTTOM_TAB",placement:"CENTER_CANVAS",payload:{tab}}); setTradeDrawerExpanded(true); }}><div className="table-wrap">{ws.bottomTab==="持仓"?<Positions/>:ws.bottomTab==="账户"?<Account/>:<Orders type={ws.bottomTab}/>}</div></BottomTradingDrawer>
+    <BottomTradingDrawer expanded={tradeDrawerExpanded} height={tradeDrawerHeight} maxHeight={maxDrawerHeight} activeTab={ws.bottomTab} tabs={bottomTabs} onToggle={()=>setTradeDrawerExpanded((value)=>!value)} onHeight={setTradeDrawerExpandedHeight} onTab={(tab)=>{ action(`打开${tab}`,"NAVIGATE_VIEW",{type:"SET_BOTTOM_TAB",placement:"CENTER_CANVAS",payload:{tab}}); setTradeDrawerExpanded(true); }}><div className="table-wrap">{ws.bottomTab==="持仓"?<Positions/>:ws.bottomTab==="账户"?<Account/>:<Orders type={ws.bottomTab}/>}</div></BottomTradingDrawer>
 
-    <ChatDock context={`${selected.symbol} · ${ws.timeframe} · ${project.name}`} result={ws.inlineResult} receipts={receipts} onSubmit={task} onUndo={undoAction} onDismiss={dismissInline} onOpenResearch={()=>task("打开完整分析")}/>
+    <ChatDock context={contextCapsules} result={ws.inlineResult} receipts={receipts} onSubmit={task} onUndo={undoAction} onDismiss={dismissInline} onOpenResearch={()=>task("打开完整分析")} onClearContext={(item)=>action(`移除 ${item} 上下文`,"REFERENCE_CONTEXT",{type:"CLEAR_CONTEXT_ITEM",placement:"INLINE_CHAT_CARD",payload:{item}})} onOpenSecretary={()=>action("打开投资秘书","CREATE_AGENT_CONCEPT",{type:"OPEN_SECRETARY",placement:"CONFIRMATION_MODAL"})}/>
   </main>;
 }
 

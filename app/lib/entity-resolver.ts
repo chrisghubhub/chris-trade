@@ -9,8 +9,9 @@ const aliases = stocks.flatMap((stock) => [stock.symbol, stock.name, ...stock.al
 export function resolveEntities(text: string) {
   const normalized = normalize(text);
   const matches = aliases
-    .filter((entry) => normalized.includes(entry.normalized))
-    .sort((a, b) => b.normalized.length - a.normalized.length);
+    .map((entry) => ({ ...entry, index: normalized.indexOf(entry.normalized) }))
+    .filter((entry) => entry.index >= 0)
+    .sort((a, b) => a.index - b.index || b.normalized.length - a.normalized.length);
   return [...new Map(matches.map((entry) => [entry.stock.symbol, entry.stock])).values()];
 }
 

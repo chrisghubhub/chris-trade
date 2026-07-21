@@ -2,7 +2,8 @@ export type Intent =
   | "SEARCH_ENTITY" | "NAVIGATE_VIEW" | "EXPLAIN_MOVE" | "SHOW_NEWS_IMPACT"
   | "SHOW_FUNDAMENTAL_CHANGE" | "SHOW_COUNTEREVIDENCE" | "EXPLAIN_EVENT"
   | "COMPARE_SECURITIES" | "MODIFY_WORKSPACE" | "PROJECT_ACTION"
-  | "SUMMARIZE_DELTA" | "UNDO_ACTION" | "TRADE_PREPARE" | "UNKNOWN";
+  | "SUMMARIZE_DELTA" | "UNDO_ACTION" | "TRADE_PREPARE" | "CREATE_AGENT_CONCEPT"
+  | "CREATE_PROJECT" | "REFERENCE_CONTEXT" | "UNKNOWN";
 
 export type ActionType =
   | "OPEN_SECURITY" | "SET_TIME_RANGE" | "SET_RIGHT_PANEL" | "SHOW_MOVE_ANALYSIS"
@@ -11,14 +12,17 @@ export type ActionType =
   | "CREATE_COMPARISON_VIEW" | "OPEN_PROJECT" | "SAVE_TO_PROJECT"
   | "UPDATE_MONITORING_RULE" | "SHOW_SINCE_LAST_VISIT" | "UNDO_ACTION_BY_ID"
   | "PREPARE_ORDER_DRAFT" | "CONFIRM_ORDER_DRAFT" | "CANCEL_ORDER_DRAFT"
-  | "RETURN_CHART" | "SET_BOTTOM_TAB" | "CLEAR_PREVIEW" | "OPEN_RESEARCH";
+  | "RETURN_CHART" | "SET_BOTTOM_TAB" | "CLEAR_PREVIEW" | "OPEN_RESEARCH"
+  | "CREATE_PROJECT" | "SAVE_VIEW_TO_PROJECT" | "SAVE_NOTE_TO_PROJECT"
+  | "ADD_SYMBOLS_TO_WATCHLIST" | "PIN_GENERATED_VIEW" | "REFERENCE_GENERATED_VIEW"
+  | "CREATE_EARNINGS_VIEW" | "OPEN_SECRETARY" | "CLEAR_CONTEXT_ITEM";
 
 export type ResultPlacement =
   | "INLINE_CHAT_CARD" | "CENTER_CANVAS" | "LEFT_PANEL_PREVIEW" | "RIGHT_PANEL"
   | "PROJECT_PANEL" | "CONFIRMATION_MODAL" | "FULL_RESEARCH_DRAWER" | "EVENT_POPOVER";
 
 export type InsightKind = "move" | "news" | "fundamental" | "counterevidence";
-export type CanvasMode = "chart" | "comparison" | "since-last" | "insight";
+export type CanvasMode = "chart" | "comparison" | "since-last" | "insight" | "earnings";
 export type ChatMode = "focused" | "expanded";
 export type VoicePhase = "idle" | "listening" | "transcribing" | "ready" | "executing" | "error";
 export type ReceiptStatus = "completed" | "preview" | "prepared" | "undone" | "expired";
@@ -36,6 +40,18 @@ export interface ProjectActivity {
 export interface ProjectState {
   id: string; name: string; thesis: string; watchlist: string[]; monitoringRules: string[];
   memory: string[]; activity: ProjectActivity[]; lastVisitedAt: string; sinceLastCount: number;
+  savedViews: SavedView[]; notes: ProjectNote[]; layoutState: string;
+  chatContextSummary: string; trackingTasks: TrackingTask[]; createdAt: string;
+}
+
+export interface SavedView { id: string; title: string; kind: "comparison" | "analysis" | "earnings"; symbols: string[]; timeframe: string; summary: string; savedAt: string; }
+export interface ProjectNote { id: string; title: string; body: string; sourceViewId: string | null; createdAt: string; }
+export interface TrackingTask { id: string; prompt: string; status: "concept" | "waiting"; permission: "analysis-only"; createdAt: string; }
+
+export interface WorkspaceContext {
+  selectedSymbols: string[]; currentGeneratedViewId: string | null;
+  lastComparedSymbols: string[]; lastModifiedCollection: string[];
+  referencedComponentId: string | null; pinnedGeneratedViewIds: string[];
 }
 
 export interface WatchlistPreview {
@@ -50,6 +66,7 @@ export interface OrderDraft {
 export interface InlineResult {
   title: string; summary: string; details: string[]; placement: ResultPlacement;
   kind: "action" | "analysis" | "error"; actionId?: string; canOpenResearch?: boolean;
+  persistent?: boolean; canInspectActions?: boolean;
 }
 
 export interface EventPopoverState {
@@ -63,7 +80,8 @@ export interface WorkspaceState {
   insightKind: InsightKind; highlightedEvents: boolean; watchlistPreview: WatchlistPreview | null;
   orderDraft: OrderDraft | null; orderModalOpen: boolean; inlineResult: InlineResult | null;
   eventPopover: EventPopoverState | null; projectDrawerOpen: boolean;
-  researchDrawerOpen: boolean; researchTab: string;
+  researchDrawerOpen: boolean; researchTab: string; secretaryModalOpen: boolean;
+  secretaryPrompt: string; context: WorkspaceContext;
 }
 
 export interface AppState {
@@ -79,16 +97,19 @@ export interface RoutedCommand {
 }
 
 export type InversePatch =
-  | { kind: "workspace"; field: "selectedSymbol" | "timeframe" | "rightPanel" | "bottomTab" | "canvasMode" | "comparisonSymbols" | "insightKind"; value: unknown }
+  | { kind: "workspace"; field: "selectedSymbol" | "timeframe" | "rightPanel" | "bottomTab" | "canvasMode" | "comparisonSymbols" | "insightKind" | "context"; value: unknown }
   | { kind: "watchlist"; projectId: string; name: string; watchlist: string[]; activityIds: string[] }
   | { kind: "project-memory"; projectId: string; memory: string; existed: boolean; activityIds: string[] }
   | { kind: "project-rule"; projectId: string; rule: string; existed: boolean; activityIds: string[] }
-  | { kind: "project-switch"; projectId: string; selectedSymbol: string; canvasMode: CanvasMode };
+  | { kind: "project-switch"; projectId: string; selectedSymbol: string; canvasMode: CanvasMode }
+  | { kind: "project-snapshot"; projects: ProjectState[]; currentProjectId: string };
+
+export interface ReceiptStep { type: ActionType; label: string; affectedArea: string; }
 
 export interface ActionReceipt {
   actionId: string; intent: Intent; summary: string; affectedArea: string;
   actions: ActionType[]; inverse: InversePatch[]; timestamp: string; undoable: boolean;
-  status: ReceiptStatus;
+  status: ReceiptStatus; steps: ReceiptStep[];
 }
 
 export interface ExecutionResult {

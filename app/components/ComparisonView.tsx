@@ -1,7 +1,19 @@
 import { stockBySymbol } from "../lib/demo-data";
 
-export function ComparisonView({ symbols, timeframe, onBack }: { symbols: string[]; timeframe: string; onBack: () => void }) {
-  const [left, right] = symbols.map((symbol) => stockBySymbol[symbol]);
-  const leftMove = (10 + left.epsRevision * 1.3).toFixed(1); const rightMove = (8 + right.epsRevision * 1.15).toFixed(1);
-  return <section className="comparison-view panel"><header><div><small>GENERATED COMPARISON · 模拟数据</small><h2>{left.symbol} vs {right.symbol} · 最近{timeframe}</h2><p>由 Chat 生成在中央画布，不覆盖交易工作区。</p></div><button type="button" onClick={onBack}>← 返回 {left.symbol} 行情</button></header><div className="comparison-price"><article><span>{left.symbol}</span><b className="up">+{leftMove}%</b><i style={{ "--score": `${Math.min(88, 48 + left.epsRevision * 4)}%` } as React.CSSProperties} /><small>区间模拟变化</small></article><article><span>{right.symbol}</span><b className="up">+{rightMove}%</b><i style={{ "--score": `${Math.min(88, 46 + right.epsRevision * 4)}%` } as React.CSSProperties} /><small>区间模拟变化</small></article></div><div className="compare-metrics">{[["EPS 预期变化", `+${left.epsRevision}%`, `+${right.epsRevision}%`], ["远期 P/E", `${left.pe}x`, `${right.pe}x`], ["主要驱动", left.sector, right.sector], ["交易市场", left.exchange, right.exchange], ["反证风险", "估值领先盈利", "兑现速度与需求集中度"]].map(([label,a,b]) => <div key={label}><span>{label}</span><b>{a}</b><b>{b}</b></div>)}</div><div className="comparison-thesis"><article><small>{left.symbol} 判断</small><h3>盈利修正 {left.epsRevision >= right.epsRevision ? "更强" : "较温和"}，估值要求更高</h3><p>关键验证点是 {left.sector} 的交付能否继续转化为 EPS 上修。</p></article><article><small>{right.symbol} 判断</small><h3>估值与盈利修正需要一起看</h3><p>{right.sector} 的上行空间依赖产品兑现，反证信号会更早出现在客户需求与利润率。</p></article></div></section>;
+export function ComparisonView({ symbols, timeframe, pinned, onSave, onPin, onAsk, onBack }: { symbols: string[]; timeframe: string; pinned: boolean; onSave: () => void; onPin: () => void; onAsk: () => void; onBack: () => void }) {
+  const items = symbols.slice(0, 4).map((symbol) => stockBySymbol[symbol]).filter(Boolean);
+  return <section className="comparison-view panel">
+    <header><div><small>AI 生成页面 · DEMO / 模拟数据</small><h2>{items.map((item) => item.symbol).join(" vs ")} · 最近{timeframe}</h2><p>数据中心业务 · 关键指标、驱动、管理层表述示例与反证风险</p></div><div className="generated-actions"><button type="button" onClick={onSave}>保存到 Project</button><button type="button" className={pinned ? "active" : ""} onClick={onPin}>{pinned ? "已固定" : "固定到工作区"}</button><button type="button" onClick={onAsk}>追问此视图</button><button type="button" onClick={onBack}>关闭 / 返回</button></div></header>
+    <div className="comparison-price multi" style={{ gridTemplateColumns: `repeat(${items.length},minmax(0,1fr))` }}>{items.map((item, index) => <article key={item.symbol}><span>{item.symbol}</span><b className={item.change >= 0 ? "up" : "down"}>{item.change >= 0 ? "+" : ""}{(Math.abs(item.change) * (1.8 + index * .2)).toFixed(1)}%</b><i style={{ "--score": `${Math.min(92, 42 + item.epsRevision * 6)}%` } as React.CSSProperties} /><small>区间模拟趋势</small></article>)}</div>
+    <div className="compare-metrics multi" style={{ "--compare-count": items.length } as React.CSSProperties}>
+      <div><span>关键指标</span>{items.map((item) => <b key={item.symbol}>{item.symbol}</b>)}</div>
+      <div><span>EPS 预期变化</span>{items.map((item) => <b key={item.symbol}>+{item.epsRevision}%</b>)}</div>
+      <div><span>远期 P/E</span>{items.map((item) => <b key={item.symbol}>{item.pe}x</b>)}</div>
+      <div><span>业务驱动</span>{items.map((item) => <b key={item.symbol}>{item.sector}</b>)}</div>
+      <div><span>管理层表述示例</span>{items.map((item, index) => <b key={item.symbol}>{index === 0 ? "需求可见度增强" : index === 1 ? "产品组合持续改善" : "客户定制需求增长"}</b>)}</div>
+      <div><span>反证风险</span>{items.map((item, index) => <b key={item.symbol}>{index === 0 ? "估值领先盈利" : index === 1 ? "兑现节奏" : "客户集中度"}</b>)}</div>
+    </div>
+    <div className="comparison-thesis multi">{items.map((item, index) => <article key={item.symbol}><small>{item.symbol} · AI 基础判断</small><h3>{item.epsRevision >= 4 ? "盈利修正较强" : "产品兑现仍是核心变量"}</h3><p>{item.sector} 的趋势需要由收入、利润率和客户资本开支交叉验证。{index === 0 ? "当前领先，但安全边际更窄。" : "当前处于追赶或验证阶段。"}</p></article>)}</div>
+    <footer className="generated-sources"><span>数据来源：公司披露示例、行业样本与 Argus Demo 模型</span><span>时间：2026-07-21 · 非实时 · 不构成投资建议</span></footer>
+  </section>;
 }

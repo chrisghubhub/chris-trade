@@ -66,6 +66,66 @@ test("trade language only prepares a draft until independent confirm action", ()
 test("the same chart event toggles its anchored popover", () => {
   const first = executeCommand(createInitialState(), routeCommand("解释第一个关键事件"));
   assert.equal(first.state.workspace.eventPopover?.index, 1);
+  const other = executeCommand(createInitialState(), routeCommand("解释第二个关键事件"));
+  assert.equal(other.state.workspace.eventPopover?.index, 2);
+  assert.notEqual(first.state.workspace.eventPopover?.title, other.state.workspace.eventPopover?.title);
   const second = executeCommand(first.state, routeCommand("解释第一个关键事件"), first.receipts);
   assert.equal(second.state.workspace.eventPopover, null);
+});
+
+test("one-month move changes timeframe and returns one compound receipt", () => {
+  const initial = createInitialState(); initial.workspace.timeframe = "5日";
+  const result = executeCommand(initial, routeCommand("最近一个月为什么上涨？", initial));
+  assert.equal(result.state.workspace.timeframe, "1月");
+  assert.equal(result.state.workspace.canvasMode, "insight");
+  assert.equal(result.receipts.length, 1);
+  assert.deepEqual(result.receipts[0].actions, ["SET_TIME_RANGE", "SHOW_MOVE_ANALYSIS"]);
+  assert.equal(result.state.workspace.inlineResult?.title, "已执行2个页面动作");
+});
+
+test("comparison supports three entities and later pronoun adds the same set", () => {
+  const initial = createInitialState();
+  const compared = executeCommand(initial, routeCommand("比较 NVIDIA、AMD 和 Broadcom", initial));
+  assert.deepEqual(compared.state.workspace.comparisonSymbols, ["NVDA", "AMD", "AVGO"]);
+  const add = routeCommand("把这三家公司加入左侧列表", compared.state);
+  assert.deepEqual(add.actions[0].payload?.symbols, ["NVDA", "AMD", "AVGO"]);
+  const updated = executeCommand(compared.state, add, compared.receipts);
+  assert.ok(updated.state.projects[0].watchlist.includes("AVGO"));
+  assert.deepEqual(updated.state.workspace.context.lastModifiedCollection, ["NVDA", "AMD", "AVGO"]);
+});
+
+test("current entity resolves pronouns into a four-quarter earnings page", () => {
+  const initial = createInitialState();
+  const opened = executeCommand(initial, routeCommand("AMD", initial));
+  const earnings = executeCommand(opened.state, routeCommand("打开它最近四个季度的财报", opened.state), opened.receipts);
+  assert.equal(earnings.state.workspace.selectedSymbol, "AMD");
+  assert.equal(earnings.state.workspace.canvasMode, "earnings");
+  assert.equal(earnings.state.workspace.context.currentGeneratedViewId, "earnings-AMD-4q");
+});
+
+test("tracking prompts route to secretary concept before normal risk analysis", () => {
+  const initial = createInitialState();
+  const command = routeCommand("持续追踪资本开支风险，连续两周下调时提醒我", initial);
+  assert.equal(command.intent, "CREATE_AGENT_CONCEPT");
+  const result = executeCommand(initial, command);
+  assert.equal(result.state.workspace.secretaryModalOpen, true);
+  assert.equal(result.state.projects[0].trackingTasks.length, 1);
+});
+
+test("generated view saves real project data and notes", () => {
+  const initial = createInitialState();
+  const compared = executeCommand(initial, routeCommand("NVDA vs AMD vs AVGO", initial));
+  const saved = executeCommand(compared.state, routeCommand("把刚才的比较保存到当前项目", compared.state), compared.receipts);
+  assert.equal(saved.state.projects[0].savedViews.length, 1);
+  const noted = executeCommand(saved.state, routeCommand("把当前分析整理成投资笔记", saved.state), [...compared.receipts, ...saved.receipts]);
+  assert.equal(noted.state.projects[0].notes.length, 1);
+});
+
+test("chat can create a durable project skeleton", () => {
+  const initial = createInitialState();
+  const created = executeCommand(initial, routeCommand("为美国AI产业链创建一个项目", initial));
+  assert.equal(created.state.projects[0].name, "美国AI产业链");
+  assert.equal(created.state.currentProjectId, created.state.projects[0].id);
+  assert.ok(created.state.projects[0].thesis);
+  assert.equal(created.state.projects[0].layoutState.includes("chart"), true);
 });

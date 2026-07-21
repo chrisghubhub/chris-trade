@@ -19,6 +19,9 @@ const projects: ProjectState[] = [
     watchlist: ["NVDA", "AMD", "AVGO", "TSM", "ASML", "VRT"],
     monitoringRules: ["云厂商 CapEx 指引变化", "Blackwell 交付与先进封装产能", "估值扩张快于盈利上修时提醒"],
     memory: ["用户偏好：先看反证，再看强化证据"],
+    savedViews: [], notes: [], layoutState: "三栏行情 + 底部交易抽屉",
+    chatContextSummary: "围绕美国 AI 计算、网络、先进制程和基础设施进行持续研究。", trackingTasks: [],
+    createdAt: "2026-07-01T09:00:00+08:00",
     activity: [{ id: "seed-1", type: "system", summary: "系统更新了 3 条自上次访问以来的变化", timestamp: "2026-07-19T09:30:00+08:00" }],
     lastVisitedAt: "2026-07-18T18:40:00+08:00", sinceLastCount: 4,
   },
@@ -27,6 +30,9 @@ const projects: ProjectState[] = [
     watchlist: ["AVGO", "ASML", "NVDA", "ANET"],
     monitoringRules: ["自由现金流转化率低于 80%", "竞争份额出现连续两个季度下滑"],
     memory: ["用户确认保存：不因单日价格波动改变长期判断"],
+    savedViews: [], notes: [], layoutState: "三栏行情 + 底部交易抽屉",
+    chatContextSummary: "优先追踪现金流、竞争优势和盈利修正。", trackingTasks: [],
+    createdAt: "2026-07-05T10:30:00+08:00",
     activity: [{ id: "seed-2", type: "user", summary: "用户保存了质量增长筛选标准", timestamp: "2026-07-16T15:10:00+08:00" }],
     lastVisitedAt: "2026-07-16T15:10:00+08:00", sinceLastCount: 7,
   },
@@ -41,6 +47,8 @@ export function createInitialState(): AppState {
       canvasMode: "chart", comparisonSymbols: ["NVDA", "AMD"], chartRevision: 0, insightKind: "move",
       highlightedEvents: true, watchlistPreview: null, orderDraft: null, orderModalOpen: false,
       inlineResult: null, eventPopover: null, projectDrawerOpen: false, researchDrawerOpen: false, researchTab: "总览",
+      secretaryModalOpen: false, secretaryPrompt: "",
+      context: { selectedSymbols: ["NVDA"], currentGeneratedViewId: null, lastComparedSymbols: [], lastModifiedCollection: [], referencedComponentId: null, pinnedGeneratedViewIds: [] },
     },
   };
 }

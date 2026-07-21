@@ -1,11 +1,11 @@
 import type { AppState } from "./types";
 
-const STORAGE_KEY = "argus-demo-state-v4";
+const STORAGE_KEY = "argus-demo-state-v5";
 
 interface DurableState {
   currentProjectId: string;
   projects: AppState["projects"];
-  workspace: Pick<AppState["workspace"], "selectedSymbol" | "timeframe" | "rightPanel" | "bottomTab">;
+  workspace: Pick<AppState["workspace"], "selectedSymbol" | "timeframe" | "rightPanel" | "bottomTab" | "context">;
 }
 
 export function loadProjectState(fallback: AppState): AppState {
@@ -19,6 +19,6 @@ export function loadProjectState(fallback: AppState): AppState {
 
 export function saveProjectState(state: AppState) {
   if (typeof window === "undefined") return;
-  const durable: DurableState = { currentProjectId: state.currentProjectId, projects: state.projects, workspace: { selectedSymbol: state.workspace.selectedSymbol, timeframe: state.workspace.timeframe, rightPanel: state.workspace.rightPanel, bottomTab: state.workspace.bottomTab } };
+  const durable: DurableState = { currentProjectId: state.currentProjectId, projects: state.projects, workspace: { selectedSymbol: state.workspace.selectedSymbol, timeframe: state.workspace.timeframe, rightPanel: state.workspace.rightPanel, bottomTab: state.workspace.bottomTab, context: state.workspace.context } };
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(durable));
 }

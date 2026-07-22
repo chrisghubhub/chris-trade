@@ -5,7 +5,7 @@ import { extname, join, normalize } from "node:path";
 const port = Number(process.argv[2] ?? 3011);
 const clientRoot = join(process.cwd(), "dist", "client");
 const { default: worker } = await import("../dist/server/index.js");
-const mime = { ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".json": "application/json" };
+const mime = { ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json" };
 
 async function assetResponse(request) {
   const pathname = decodeURIComponent(new URL(typeof request === "string" ? request : request.url, `http://127.0.0.1:${port}`).pathname);
@@ -22,4 +22,4 @@ createServer(async (incoming, outgoing) => {
   const response = asset ? await assetResponse(url) : await worker.fetch(new Request(url, { method: incoming.method, headers: incoming.headers }), { ASSETS: { fetch: assetResponse } }, { waitUntil() {}, passThroughOnException() {} });
   outgoing.writeHead(response.status, Object.fromEntries(response.headers.entries()));
   outgoing.end(Buffer.from(await response.arrayBuffer()));
-}).listen(port, "0.0.0.0", () => console.log(`Argus preview: http://127.0.0.1:${port}`));
+}).listen(port, "0.0.0.0", () => console.log(`Chris Trade preview: http://127.0.0.1:${port}`));

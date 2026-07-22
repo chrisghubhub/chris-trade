@@ -1,20 +1,21 @@
-# vinext-starter
+# Chris Trade Demo
 
-A clean full-stack starter running on
-[vinext](https://github.com/cloudflare/vinext), with optional Cloudflare D1 and
-Drizzle support.
+AI-native 股票交易工作区概念 Demo。Chat 是控制面，行情、生成分析、Project、投资秘书与模拟订单是可观察的工作面；不连接真实券商或真实大模型 API。
 
 ## Prerequisites
 
 - Node.js `>=22.13.0`
+- Microsoft Edge 或 Google Chrome（仅用于轻量真实浏览器几何测试）
 
 ## Quick Start
 
-```bash
-npm install
-npm run dev
-npm run build
+```powershell
+pnpm install
+pnpm dev
+pnpm test
 ```
+
+`pnpm test` 会先执行生产构建，再运行 Intent/状态测试、SSR 品牌测试和基于系统浏览器的真实几何测试，不依赖预先手动 build。
 
 This starter does not use `wrangler.jsonc`.
 
@@ -87,10 +88,12 @@ actions tied to the current ChatGPT user. Leave public content anonymous.
 
 ## Useful Commands
 
-- `npm run dev`: start local development
-- `npm run build`: verify the vinext build output
-- `npm test`: build the starter and verify its rendered loading skeleton
-- `npm run db:generate`: generate Drizzle migrations after schema changes
+- `pnpm dev`: 启动本地开发
+- `pnpm build`: 验证 production build
+- `pnpm typecheck`: TypeScript 检查
+- `pnpm lint`: ESLint 检查
+- `pnpm test`: 从干净构建开始运行全部状态、渲染和真实浏览器几何测试
+- `pnpm preview:local -- 3011`: 预览已构建版本
 
 ## Learn More
 

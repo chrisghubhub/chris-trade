@@ -14,22 +14,29 @@ interface ChatDockProps {
   onSubmit: (text: string) => void; onUndo: (actionId: string) => void;
   onDismiss: () => void; onOpenResearch: () => void; onClearContext: (id: string) => void;
   onOpenSecretary: () => void;
+  onLayoutChange: (layout: { composerHeight: number; resultHeight: number }) => void;
 }
 
 const prompts = ["我离开后发生了什么？", "比较 NVDA 和 AVGO", "为什么最近一个月上涨？", "修改当前自选"];
 
-export function ChatDock({ context, result, receipts, onSubmit, onUndo, onDismiss, onOpenResearch, onClearContext, onOpenSecretary }: ChatDockProps) {
+export function ChatDock({ context, result, receipts, onSubmit, onUndo, onDismiss, onOpenResearch, onClearContext, onOpenSecretary, onLayoutChange }: ChatDockProps) {
   const [mode, setMode] = useState<ChatMode>("focused"); const [input, setInput] = useState("");
   const [composerHeight, setComposerHeight] = useState(76);
   const [voicePhase, setVoicePhase] = useState<VoicePhase>("idle"); const [voiceError, setVoiceError] = useState("");
   const [showSteps, setShowSteps] = useState(false);
-  const rootRef = useRef<HTMLElement>(null); const inputRef = useRef<HTMLTextAreaElement>(null);
+  const rootRef = useRef<HTMLElement>(null); const formRef = useRef<HTMLFormElement>(null); const resultRef = useRef<HTMLDivElement>(null); const inputRef = useRef<HTMLTextAreaElement>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null); const timerRef = useRef<number | null>(null);
   const remainingRef = useRef(5000); const startedRef = useRef(0);
 
   const clearDismissTimer = () => { if (timerRef.current) window.clearTimeout(timerRef.current); timerRef.current = null; };
   const scheduleDismiss = () => { clearDismissTimer(); if (!result || result.persistent || result.kind === "analysis") return; startedRef.current = Date.now(); timerRef.current = window.setTimeout(onDismiss, remainingRef.current); };
-  useEffect(() => { remainingRef.current = 5000; setShowSteps(false); scheduleDismiss(); return clearDismissTimer; }, [result?.actionId, result?.summary]);
+  useEffect(() => {
+    remainingRef.current = 5000;
+    const reset = window.setTimeout(() => setShowSteps(false), 0);
+    clearDismissTimer();
+    if (result && !result.persistent && result.kind !== "analysis") { startedRef.current = Date.now(); timerRef.current = window.setTimeout(onDismiss, remainingRef.current); }
+    return () => { window.clearTimeout(reset); clearDismissTimer(); };
+  }, [onDismiss, result]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -40,6 +47,15 @@ export function ChatDock({ context, result, receipts, onSubmit, onUndo, onDismis
     document.addEventListener("keydown", onKey); document.addEventListener("pointerdown", onPointer);
     return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", onPointer); };
   }, [mode, result, onDismiss]);
+
+  useEffect(() => {
+    const measure = () => onLayoutChange({ composerHeight: Math.ceil(formRef.current?.getBoundingClientRect().height ?? composerHeight), resultHeight: Math.ceil(resultRef.current?.getBoundingClientRect().height ?? 0) });
+    measure();
+    const observer = new ResizeObserver(measure);
+    if (formRef.current) observer.observe(formRef.current);
+    if (resultRef.current) observer.observe(resultRef.current);
+    return () => observer.disconnect();
+  }, [composerHeight, onLayoutChange, result, showSteps]);
 
   const entities = useMemo(() => ["NVDA", "AMD", "AVGO", "英伟达", "台积电", "买入", "卖出", "100股"].filter((token) => input.toUpperCase().includes(token.toUpperCase())), [input]);
   const hasTradeTerms = entities.some((item) => ["买入", "卖出", "100股"].includes(item));
@@ -64,13 +80,13 @@ export function ChatDock({ context, result, receipts, onSubmit, onUndo, onDismis
 
   function useDemoVoice() { setInput("打开 AMD，切到三个月"); setVoicePhase("ready"); setVoiceError(""); requestAnimationFrame(resizeInput); }
 
-  return <section ref={rootRef} className={`chat-dock chat-${mode}`} style={{ height: composerHeight }} aria-label="Argus 语义控制层">
+  return <section ref={rootRef} className={`chat-dock chat-${mode}`} style={{ height: composerHeight }} aria-label="Chris Trade 语义控制层">
     <div className="chat-shell" style={{ height: composerHeight }}>
-      {result && <div className={`chat-result-card result-${result.kind}`} onPointerEnter={() => { if (timerRef.current) { remainingRef.current = Math.max(0, remainingRef.current - (Date.now() - startedRef.current)); clearDismissTimer(); } }} onPointerLeave={scheduleDismiss}><button type="button" className="result-close" aria-label="关闭结果" onClick={onDismiss}>×</button><div><small>{result.title}</small><b>{result.summary}</b>{showSteps && <ul>{(activeReceipt?.steps.map((step) => step.label) ?? result.details).map((detail) => <li key={detail}>{detail}</li>)}</ul>}</div><div className="result-actions">{activeReceipt?.undoable && activeReceipt.status === "completed" && <button type="button" onClick={() => onUndo(activeReceipt.actionId)}>Undo</button>}{(result.canInspectActions || result.details.length > 0) && <button type="button" onClick={() => setShowSteps((value) => !value)}>{showSteps ? "收起动作" : "查看动作"}</button>}{result.canOpenResearch && <button type="button" onClick={onOpenResearch}>完整研究</button>}</div></div>}
+      {result && <div ref={resultRef} className={`chat-result-card result-${result.kind}`} onPointerEnter={() => { if (timerRef.current) { remainingRef.current = Math.max(0, remainingRef.current - (Date.now() - startedRef.current)); clearDismissTimer(); } }} onPointerLeave={scheduleDismiss}><button type="button" className="result-close" aria-label="关闭结果" onClick={onDismiss}>×</button><div><small>{result.title}</small><b>{result.summary}</b>{showSteps && <ul>{(activeReceipt?.steps.map((step) => step.label) ?? result.details).map((detail) => <li key={detail}>{detail}</li>)}</ul>}</div><div className="result-actions">{activeReceipt?.undoable && activeReceipt.status === "completed" && <button type="button" onClick={() => onUndo(activeReceipt.actionId)}>Undo</button>}{(result.canInspectActions || result.details.length > 0) && <button type="button" onClick={() => setShowSteps((value) => !value)}>{showSteps ? "收起动作" : "查看动作"}</button>}{result.canOpenResearch && <button type="button" onClick={onOpenResearch}>完整研究</button>}</div></div>}
       {mode === "expanded" && <CommandHistory receipts={receipts} onUndo={onUndo} onClose={() => setMode("focused")} />}
       <div className="prompt-chips">{prompts.map((prompt) => <button type="button" key={prompt} onClick={() => run(prompt)}>执行：{prompt}</button>)}</div>
       {voicePhase !== "idle" && voicePhase !== "executing" && <div className={`voice-strip voice-${voicePhase}`}><span>{voicePhase === "listening" ? "正在聆听…" : voicePhase === "ready" ? "转写完成，可编辑后执行" : voiceError || "识别失败，请重试。"}</span><div>{entities.map((entity) => <b key={entity}>{entity}</b>)}</div>{hasTradeTerms && <em>交易词只生成草稿，仍需独立确认</em>}<div className="voice-actions">{voicePhase === "error" && <button type="button" onClick={startVoice}>重试</button>}{voicePhase === "error" && <button type="button" onClick={useDemoVoice}>使用演示语音</button>}{voicePhase === "ready" && <button type="button" onClick={() => run(input)}>确认并执行</button>}</div></div>}
-      <form onSubmit={submit}><div className="composer-meta"><span className="chat-orb" /><div className="context-capsules" aria-label="当前工作区上下文">{context.map((item) => <button type="button" key={item.id} className="context-capsule" onClick={() => item.removable && onClearContext(item.id)} aria-label={item.removable ? `移除上下文 ${item.label}` : item.label}>{item.label}{item.removable && <span>×</span>}</button>)}</div><button type="button" className="secretary-entry" onClick={onOpenSecretary}>✦ 投资秘书</button><button type="button" className="history-button" onClick={() => setMode(mode === "expanded" ? "focused" : "expanded")}>历史 {receipts.length ? Math.min(receipts.length, 9) : ""}</button></div><textarea ref={inputRef} rows={1} aria-label="向 Argus 输入命令" value={input} onChange={(event) => { setInput(event.target.value); resizeInput(); }} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); run(input); } }} placeholder="搜索股票、提问，或直接控制页面……" /><button type="button" className={`mic voice-${voicePhase}`} aria-label="语音输入" onClick={startVoice}>◉</button><button type="submit" className="send" aria-label="发送">↑</button></form>
+      <form ref={formRef} onSubmit={submit}><div className="composer-meta"><span className="chat-orb" /><div className="context-capsules" aria-label="当前工作区上下文">{context.map((item) => item.removable ? <button type="button" key={item.id} className="context-capsule removable" onClick={() => onClearContext(item.id)} aria-label={`移除上下文 ${item.label}`}>{item.label}<span>×</span></button> : <span key={item.id} className="context-capsule context-info">{item.label}</span>)}</div><button type="button" className="secretary-entry" onClick={onOpenSecretary}>✦ 投资秘书</button><button type="button" className="history-button" onClick={() => setMode(mode === "expanded" ? "focused" : "expanded")}>历史 {receipts.length ? Math.min(receipts.length, 9) : ""}</button></div><textarea ref={inputRef} rows={1} aria-label="向 Chris Trade 输入命令" value={input} onFocus={() => window.setTimeout(() => inputRef.current?.scrollIntoView({ block: "nearest" }), 180)} onChange={(event) => { setInput(event.target.value); resizeInput(); }} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); run(input); } }} placeholder="搜索股票、提问，或直接控制页面……" /><button type="button" className={`mic voice-${voicePhase}`} aria-label="语音输入" onClick={startVoice}>◉</button><button type="submit" className="send" aria-label="发送">↑</button></form>
     </div>
   </section>;
 }

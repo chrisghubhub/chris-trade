@@ -3,6 +3,7 @@ import test from "node:test";
 import { directCommand, executeCommand } from "../app/lib/action-executor";
 import { createInitialState } from "../app/lib/demo-data";
 import { routeCommand } from "../app/lib/intent-router";
+import { serializeProjectState } from "../app/lib/project-store";
 import type { ActionReceipt } from "../app/lib/types";
 
 test("compound command changes security, timeframe and right panel", () => {
@@ -128,4 +129,63 @@ test("chat can create a durable project skeleton", () => {
   assert.equal(created.state.currentProjectId, created.state.projects[0].id);
   assert.ok(created.state.projects[0].thesis);
   assert.equal(created.state.projects[0].layoutState.includes("chart"), true);
+});
+
+test("four-quarter comparison carries three complete demo sequences", () => {
+  const initial = createInitialState();
+  const result = executeCommand(initial, routeCommand("比较 NVIDIA、AMD 和 Broadcom 最近四个季度的数据中心业务。", initial));
+  assert.equal(result.state.workspace.timeframe, "4季");
+  assert.equal(result.state.workspace.generatedView?.quarterlySeries?.length, 3);
+  assert.ok(result.state.workspace.generatedView?.quarterlySeries?.every((series) => series.quarters.length === 4));
+  assert.equal(result.state.workspace.generatedView?.isDemo, true);
+});
+
+test("new result and page references resolve through context", () => {
+  const initial = createInitialState();
+  const compared = executeCommand(initial, routeCommand("NVDA vs AMD vs AVGO", initial));
+  for (const phrase of ["这些结果", "刚才的结果", "这个比较", "刚才的页面", "当前分析", "追问这个视图"]) {
+    assert.equal(routeCommand(phrase, compared.state).actions[0].type, "REFERENCE_GENERATED_VIEW");
+  }
+  assert.equal(routeCommand("把它保存到项目", compared.state).actions[0].type, "SAVE_VIEW_TO_PROJECT");
+  assert.deepEqual(routeCommand("把这些标的加入左侧", compared.state).actions[0].payload?.symbols, ["NVDA", "AMD", "AVGO"]);
+});
+
+test("page-level undo restores the full generated view and context", () => {
+  const initial = createInitialState();
+  const compared = executeCommand(initial, routeCommand("比较 NVDA 和 AMD", initial));
+  const analyzed = executeCommand(compared.state, routeCommand("NVDA 最近一个月为什么上涨？", compared.state), compared.receipts);
+  const undo = directCommand("撤销分析", "UNDO_ACTION", [{ type: "UNDO_ACTION_BY_ID", placement: "INLINE_CHAT_CARD", payload: { actionId: analyzed.receipts[0].actionId } }]);
+  const undone = executeCommand(analyzed.state, undo, [...compared.receipts, ...analyzed.receipts]);
+  assert.equal(undone.state.workspace.canvasMode, "comparison");
+  assert.deepEqual(undone.state.workspace.comparisonSymbols, ["NVDA", "AMD"]);
+  assert.equal(undone.state.workspace.generatedView?.kind, "comparison");
+  assert.equal(undone.state.workspace.context.recentResult?.type, "comparison");
+});
+
+test("pin and saved comparison serialize full durable page state", () => {
+  const initial = createInitialState();
+  const compared = executeCommand(initial, routeCommand("比较 NVIDIA、AMD 和 Broadcom 最近四个季度的数据中心业务。", initial));
+  const pinned = executeCommand(compared.state, directCommand("固定", "MODIFY_WORKSPACE", [{ type: "PIN_GENERATED_VIEW", placement: "CENTER_CANVAS" }]), compared.receipts);
+  const saved = executeCommand(pinned.state, routeCommand("把刚才的比较保存到当前项目", pinned.state), [...compared.receipts, ...pinned.receipts]);
+  const durable = serializeProjectState(saved.state);
+  assert.equal(durable.workspace.canvasMode, "comparison");
+  assert.equal(durable.workspace.generatedView?.quarterlySeries?.length, 3);
+  assert.equal(durable.projects[0].savedViews[0].dataAsOf.includes("Demo"), true);
+  assert.equal(durable.projects[0].savedViews[0].isDemo, true);
+  assert.ok(durable.projects[0].pinnedViewIds.length > 0);
+});
+
+test("project switches update only the project being left", () => {
+  const initial = createInitialState();
+  const firstBaseline = initial.projects[0].lastVisitedAt;
+  const secondBaseline = initial.projects[1].lastVisitedAt;
+  const toSecond = executeCommand(initial, directCommand("切换 Project", "PROJECT_ACTION", [{ type: "OPEN_PROJECT", placement: "PROJECT_PANEL", payload: { projectId: initial.projects[1].id } }]));
+  assert.notEqual(toSecond.state.projects[0].lastVisitedAt, firstBaseline);
+  assert.equal(toSecond.state.projects[1].lastVisitedAt, secondBaseline);
+  assert.equal(toSecond.state.workspace.context.currentProjectId, initial.projects[1].id);
+
+  const firstDeparture = toSecond.state.projects[0].lastVisitedAt;
+  const backToFirst = executeCommand(toSecond.state, directCommand("切回 Project", "PROJECT_ACTION", [{ type: "OPEN_PROJECT", placement: "PROJECT_PANEL", payload: { projectId: initial.projects[0].id } }]));
+  assert.equal(backToFirst.state.projects[0].lastVisitedAt, firstDeparture);
+  assert.notEqual(backToFirst.state.projects[1].lastVisitedAt, secondBaseline);
 });

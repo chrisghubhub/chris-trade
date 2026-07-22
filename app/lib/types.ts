@@ -42,9 +42,22 @@ export interface ProjectState {
   memory: string[]; activity: ProjectActivity[]; lastVisitedAt: string; sinceLastCount: number;
   savedViews: SavedView[]; notes: ProjectNote[]; layoutState: string;
   chatContextSummary: string; trackingTasks: TrackingTask[]; createdAt: string;
+  pinnedViewIds: string[]; lastWorkspace: ProjectWorkspaceSnapshot | null;
 }
 
-export interface SavedView { id: string; title: string; kind: "comparison" | "analysis" | "earnings"; symbols: string[]; timeframe: string; summary: string; savedAt: string; }
+export interface QuarterPoint { quarter: string; value: number; unit: string; direction: "up" | "flat" | "down"; }
+export interface ComparisonSeries { symbol: string; metric: string; quarters: QuarterPoint[]; driver: string; managementExample: string; counterRisk: string; }
+export interface GeneratedViewSnapshot {
+  id: string; canvasMode: CanvasMode; kind: "comparison" | "analysis" | "earnings" | "since-last";
+  symbols: string[]; timeframe: string; summary: string; generatedAt: string; dataAsOf: string;
+  isDemo: true; insightKind?: InsightKind; quarterlySeries?: ComparisonSeries[];
+}
+export interface ProjectWorkspaceSnapshot {
+  canvasMode: CanvasMode; selectedSymbol: string; timeframe: string; rightPanel: string;
+  comparisonSymbols: string[]; insightKind: InsightKind; generatedView: GeneratedViewSnapshot | null;
+  context: WorkspaceContext;
+}
+export interface SavedView extends GeneratedViewSnapshot { title: string; savedAt: string; }
 export interface ProjectNote { id: string; title: string; body: string; sourceViewId: string | null; createdAt: string; }
 export interface TrackingTask { id: string; prompt: string; status: "concept" | "waiting"; permission: "analysis-only"; createdAt: string; }
 
@@ -52,6 +65,8 @@ export interface WorkspaceContext {
   selectedSymbols: string[]; currentGeneratedViewId: string | null;
   lastComparedSymbols: string[]; lastModifiedCollection: string[];
   referencedComponentId: string | null; pinnedGeneratedViewIds: string[];
+  currentProjectId: string; currentTimeframe: string; currentRightPanel: string;
+  recentAnalysisType: string | null; recentResult: { id: string; type: string; symbols: string[]; summary: string } | null;
 }
 
 export interface WatchlistPreview {
@@ -82,6 +97,7 @@ export interface WorkspaceState {
   eventPopover: EventPopoverState | null; projectDrawerOpen: boolean;
   researchDrawerOpen: boolean; researchTab: string; secretaryModalOpen: boolean;
   secretaryPrompt: string; context: WorkspaceContext;
+  generatedView: GeneratedViewSnapshot | null;
 }
 
 export interface AppState {
@@ -101,8 +117,9 @@ export type InversePatch =
   | { kind: "watchlist"; projectId: string; name: string; watchlist: string[]; activityIds: string[] }
   | { kind: "project-memory"; projectId: string; memory: string; existed: boolean; activityIds: string[] }
   | { kind: "project-rule"; projectId: string; rule: string; existed: boolean; activityIds: string[] }
-  | { kind: "project-switch"; projectId: string; selectedSymbol: string; canvasMode: CanvasMode }
-  | { kind: "project-snapshot"; projects: ProjectState[]; currentProjectId: string };
+  | { kind: "project-switch"; projectId: string; workspace: ProjectWorkspaceSnapshot }
+  | { kind: "view-snapshot"; value: ProjectWorkspaceSnapshot }
+  | { kind: "project-snapshot"; projects: ProjectState[]; currentProjectId: string; workspace: ProjectWorkspaceSnapshot };
 
 export interface ReceiptStep { type: ActionType; label: string; affectedArea: string; }
 

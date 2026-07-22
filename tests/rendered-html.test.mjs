@@ -12,9 +12,9 @@ async function render() {
 test("server-renders the semantic trading workspace", async () => {
   const response = await render(); assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /Argus · AI Native Trading Workspace/);
+  assert.match(html, /Chris Trade · AI Native Trading Workspace/);
   assert.match(html, /DEMO · 模拟数据/);
-  assert.match(html, /Argus 语义控制层/);
+  assert.match(html, /Chris Trade 语义控制层/);
   assert.match(html, /模拟行情/);
   assert.doesNotMatch(html, /Your site is taking shape|react-loading-skeleton/);
 });
@@ -31,4 +31,5 @@ test("source is split into router, executor and task components", async () => {
   assert.match(router, /COMPARE_SECURITIES/); assert.match(executor, /UNDO_ACTION_BY_ID/);
   assert.match(chat, /focused|expanded/);
   assert.doesNotMatch(app, /全局搜索/);
+  assert.doesNotMatch(app, />Argus</);
 });

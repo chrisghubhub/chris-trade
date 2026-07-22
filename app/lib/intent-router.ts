@@ -23,7 +23,7 @@ export function routeCommand(raw: string, state?: AppState): RoutedCommand {
   const entities = resolveEntities(text);
   const current = state?.workspace.selectedSymbol;
   const contextual = state?.workspace.context;
-  const symbol = entities[0]?.symbol ?? (/它|这家公司/.test(text) ? current : undefined);
+  const symbol = entities[0]?.symbol ?? (/它|这家公司|当前股票|当前标的/.test(text) ? current : undefined);
   const timeframe = detectRange(text);
   if (!text) return { raw, intent: "UNKNOWN", actions: [], summary: "没有可执行内容" };
 
@@ -38,19 +38,22 @@ export function routeCommand(raw: string, state?: AppState): RoutedCommand {
     return { raw, intent: "CREATE_PROJECT", actions: [action("CREATE_PROJECT", "PROJECT_PANEL", { name: name.trim() })], summary: `创建 Project：${name.trim()}` };
   }
 
-  if (/把(?:这三家|这些公司|左侧这些股票).*(?:加入|加到).*左侧|加入左侧列表/.test(text)) {
+  if (/把(?:这三家|这些公司|这些标的|左侧这些股票).*(?:加入|加到).*左侧|加入左侧列表/.test(text)) {
     const symbols = unique((contextual?.lastComparedSymbols ?? []).concat(entities.map((item) => item.symbol), contextual?.selectedSymbols ?? []));
     return { raw, intent: "MODIFY_WORKSPACE", actions: [action("ADD_SYMBOLS_TO_WATCHLIST", "LEFT_PANEL_PREVIEW", { symbols })], summary: `把 ${symbols.join("、")} 加入当前 Project 自选` };
   }
 
-  if (/把刚才的比较保存到当前项目|保存(?:这个|刚才的)?比较|比较.*保存到.*项目/.test(text)) {
+  if (/把刚才的比较保存到当前项目|保存(?:这个|刚才的)?比较|比较.*保存到.*项目|把(?:这些结果|刚才的结果|刚才的页面|当前分析|它)保存到(?:当前)?项目/.test(text)) {
     return { raw, intent: "PROJECT_ACTION", actions: [action("SAVE_VIEW_TO_PROJECT", "PROJECT_PANEL")], summary: "把刚才的比较保存到当前 Project" };
   }
   if (/把当前分析整理成(?:投资)?笔记|整理成笔记/.test(text)) {
     return { raw, intent: "PROJECT_ACTION", actions: [action("SAVE_NOTE_TO_PROJECT", "PROJECT_PANEL")], summary: "把当前分析整理成投资笔记" };
   }
-  if (/追问这个页面|追问此视图|追问刚才的比较/.test(text)) {
+  if (/追问这个页面|追问此视图|追问刚才的比较|追问这个视图|追问(?:这些结果|刚才的结果|刚才的页面|当前分析|这个比较)/.test(text)) {
     return { raw, intent: "REFERENCE_CONTEXT", actions: [action("REFERENCE_GENERATED_VIEW", "INLINE_CHAT_CARD")], summary: "把当前生成页面加入 Chat 上下文" };
+  }
+  if (/这些结果|刚才的结果|这个比较|刚才的页面|当前分析/.test(text) && contextual?.recentResult) {
+    return { raw, intent: "REFERENCE_CONTEXT", actions: [action("REFERENCE_GENERATED_VIEW", "INLINE_CHAT_CARD")], summary: `引用刚才的${contextual.recentResult.type}结果` };
   }
   if (/打开.*(?:四个季度|四季).*财报|(?:四个季度|四季).*财报/.test(text)) {
     return { raw, intent: "REFERENCE_CONTEXT", actions: [action("CREATE_EARNINGS_VIEW", "CENTER_CANVAS", { symbol: symbol ?? current ?? "NVDA" })], summary: `生成 ${symbol ?? current ?? "NVDA"} 最近四个季度财报视图` };

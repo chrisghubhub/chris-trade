@@ -6,7 +6,7 @@ export function BottomTradingDrawer({ expanded, height, maxHeight, activeTab, ta
   const dragRef = useRef<{ y: number; height: number } | null>(null);
   const suppressClickRef = useRef(false);
   useEffect(() => {
-    const move = (event: PointerEvent) => { if (!dragRef.current) return; if (Math.abs(event.clientY - dragRef.current.y) > 3) suppressClickRef.current = true; onHeight(Math.max(180, Math.min(maxHeight, dragRef.current.height + dragRef.current.y - event.clientY))); };
+    const move = (event: PointerEvent) => { if (!dragRef.current) return; if (Math.abs(event.clientY - dragRef.current.y) > 3) suppressClickRef.current = true; const minimum = Math.min(150, maxHeight); onHeight(Math.max(minimum, Math.min(maxHeight, dragRef.current.height + dragRef.current.y - event.clientY))); };
     const up = () => { dragRef.current = null; document.body.classList.remove("resizing-drawer"); };
     document.addEventListener("pointermove", move); document.addEventListener("pointerup", up);
     return () => { document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up); };

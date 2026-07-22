@@ -1,4 +1,4 @@
-import type { AppState, ProjectState, Stock } from "./types";
+import type { AppState, ComparisonSeries, ProjectState, Stock } from "./types";
 
 export const stocks: Stock[] = [
   { symbol: "NVDA", name: "NVIDIA", price: 182.42, change: 2.84, sector: "AI 芯片", pe: 42.6, epsRevision: 6.4, marketCap: "4.45T", volume: "188.3M", market: "美国", exchange: "NASDAQ", currency: "USD", aliases: ["NVIDIA", "英伟达"] },
@@ -20,7 +20,7 @@ const projects: ProjectState[] = [
     monitoringRules: ["云厂商 CapEx 指引变化", "Blackwell 交付与先进封装产能", "估值扩张快于盈利上修时提醒"],
     memory: ["用户偏好：先看反证，再看强化证据"],
     savedViews: [], notes: [], layoutState: "三栏行情 + 底部交易抽屉",
-    chatContextSummary: "围绕美国 AI 计算、网络、先进制程和基础设施进行持续研究。", trackingTasks: [],
+    chatContextSummary: "围绕美国 AI 计算、网络、先进制程和基础设施进行持续研究。", trackingTasks: [], pinnedViewIds: [], lastWorkspace: null,
     createdAt: "2026-07-01T09:00:00+08:00",
     activity: [{ id: "seed-1", type: "system", summary: "系统更新了 3 条自上次访问以来的变化", timestamp: "2026-07-19T09:30:00+08:00" }],
     lastVisitedAt: "2026-07-18T18:40:00+08:00", sinceLastCount: 4,
@@ -31,7 +31,7 @@ const projects: ProjectState[] = [
     monitoringRules: ["自由现金流转化率低于 80%", "竞争份额出现连续两个季度下滑"],
     memory: ["用户确认保存：不因单日价格波动改变长期判断"],
     savedViews: [], notes: [], layoutState: "三栏行情 + 底部交易抽屉",
-    chatContextSummary: "优先追踪现金流、竞争优势和盈利修正。", trackingTasks: [],
+    chatContextSummary: "优先追踪现金流、竞争优势和盈利修正。", trackingTasks: [], pinnedViewIds: [], lastWorkspace: null,
     createdAt: "2026-07-05T10:30:00+08:00",
     activity: [{ id: "seed-2", type: "user", summary: "用户保存了质量增长筛选标准", timestamp: "2026-07-16T15:10:00+08:00" }],
     lastVisitedAt: "2026-07-16T15:10:00+08:00", sinceLastCount: 7,
@@ -47,11 +47,26 @@ export function createInitialState(): AppState {
       canvasMode: "chart", comparisonSymbols: ["NVDA", "AMD"], chartRevision: 0, insightKind: "move",
       highlightedEvents: true, watchlistPreview: null, orderDraft: null, orderModalOpen: false,
       inlineResult: null, eventPopover: null, projectDrawerOpen: false, researchDrawerOpen: false, researchTab: "总览",
-      secretaryModalOpen: false, secretaryPrompt: "",
-      context: { selectedSymbols: ["NVDA"], currentGeneratedViewId: null, lastComparedSymbols: [], lastModifiedCollection: [], referencedComponentId: null, pinnedGeneratedViewIds: [] },
+      secretaryModalOpen: false, secretaryPrompt: "", generatedView: null,
+      context: { selectedSymbols: ["NVDA"], currentGeneratedViewId: null, lastComparedSymbols: [], lastModifiedCollection: [], referencedComponentId: null, pinnedGeneratedViewIds: [], currentProjectId: "ai-us", currentTimeframe: "1月", currentRightPanel: "盘口", recentAnalysisType: null, recentResult: null },
     },
   };
 }
+
+export const quarterlyComparisonSeries: ComparisonSeries[] = [
+  { symbol: "NVDA", metric: "数据中心收入（十亿美元）", quarters: [
+    { quarter: "FY26 Q3", value: 51.2, unit: "$B", direction: "up" }, { quarter: "FY26 Q4", value: 58.4, unit: "$B", direction: "up" },
+    { quarter: "FY27 Q1", value: 64.1, unit: "$B", direction: "up" }, { quarter: "FY27 Q2", value: 69.8, unit: "$B", direction: "up" },
+  ], driver: "加速器平台换代与机架级系统交付", managementExample: "需求可见度延伸，但供给与系统部署仍是约束。", counterRisk: "云客户资本开支放缓或机架部署推迟" },
+  { symbol: "AMD", metric: "数据中心收入（十亿美元）", quarters: [
+    { quarter: "FY25 Q3", value: 4.2, unit: "$B", direction: "up" }, { quarter: "FY25 Q4", value: 4.7, unit: "$B", direction: "up" },
+    { quarter: "FY26 Q1", value: 5.0, unit: "$B", direction: "up" }, { quarter: "FY26 Q2", value: 5.5, unit: "$B", direction: "up" },
+  ], driver: "Instinct 产品放量与服务器 CPU 组合改善", managementExample: "客户验证扩大，收入确认节奏取决于平台部署。", counterRisk: "加速器份额兑现慢于市场预期" },
+  { symbol: "AVGO", metric: "AI 半导体相关收入（十亿美元）", quarters: [
+    { quarter: "FY25 Q3", value: 5.1, unit: "$B", direction: "up" }, { quarter: "FY25 Q4", value: 5.8, unit: "$B", direction: "up" },
+    { quarter: "FY26 Q1", value: 6.4, unit: "$B", direction: "up" }, { quarter: "FY26 Q2", value: 7.2, unit: "$B", direction: "up" },
+  ], driver: "定制加速器与数据中心网络需求", managementExample: "定制项目管线扩大，客户集中度仍需持续披露。", counterRisk: "大客户项目延迟或网络需求波动" },
+];
 
 export const sinceLastEvents = [
   { projects: ["ai-us"], symbols: ["NVDA", "VRT"], occurredAt: "2026-07-20T11:24:00+08:00", kind: "新发生", time: "今天 11:24", type: "交付", title: "合作伙伴更新 Blackwell 机架级交付节奏", detail: "交付瓶颈进一步转向数据中心电力与网络侧。", thesisImpact: "强化 AI 基础设施盈利兑现", evidence: "公司材料 + 伙伴交叉验证", tone: "positive" },

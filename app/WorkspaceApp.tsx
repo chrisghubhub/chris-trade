@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { BottomTradingDrawer } from "./components/BottomTradingDrawer";
-import { ChatDock } from "./components/ChatDock";
+import { ChatDock, type SecretaryLaunchOptions } from "./components/ChatDock";
 import { ComparisonView } from "./components/ComparisonView";
 import { DemoDataBadge } from "./components/DemoDataBadge";
 import { EventPopover } from "./components/EventPopover";
@@ -19,6 +19,8 @@ import { createInitialState, stockBySymbol, stocks } from "./lib/demo-data";
 import { routeCommand } from "./lib/intent-router";
 import { loadProjectState, markProjectDeparture, saveProjectState } from "./lib/project-store";
 import type { ActionReceipt, ActionSpec, AppState, Intent, Stock } from "./lib/types";
+
+const SECRETARY_COACHMARK_KEY = "chris-trade:secretary-coachmark:v1";
 
 const tape = [["标普500","6,842.31","+0.68%"],["纳斯达克","24,118.42","+1.02%"],["道琼斯","49,244.18","+0.21%"],["恒生科技","6,214.09","-0.44%"],["美元指数","97.84","-0.18%"],["黄金","3,392.60","+0.31%"]];
 const times = ["分时","5日","1月","3月","1年","5年"];
@@ -48,6 +50,8 @@ export default function WorkspaceApp() {
   const [viewportWidth, setViewportWidth] = useState(1440);
   const [chatLayout, setChatLayout] = useState({ composerHeight: 76, resultHeight: 0 });
   const [mobilePanel, setMobilePanel] = useState<"left" | "right" | null>(null);
+  const [showSecretaryCoachmark, setShowSecretaryCoachmark] = useState(false);
+  const [secretaryLaunch, setSecretaryLaunch] = useState<SecretaryLaunchOptions>({ strategy: "stop-loss", runDemo: false });
   const focusReturnRef = useRef<HTMLElement | null>(null);
   const overlayWasOpenRef = useRef(false);
   const overlayHistoryRef = useRef<string[]>([]);
@@ -59,6 +63,13 @@ export default function WorkspaceApp() {
     const timer = window.setTimeout(() => { setState(loadProjectState(createInitialState())); setHydrated(true); }, 0);
     return () => window.clearTimeout(timer);
   }, []);
+  useEffect(() => {
+    if (!hydrated) return;
+    const timer = window.setTimeout(() => {
+      if (!window.localStorage.getItem(SECRETARY_COACHMARK_KEY) && !state.workspace.secretaryModalOpen) setShowSecretaryCoachmark(true);
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [hydrated, state.workspace.secretaryModalOpen]);
   useEffect(() => { if (hydrated) saveProjectState(state); }, [state, hydrated]);
   useEffect(() => {
     const onLeave = () => saveProjectState(markProjectDeparture(state));
@@ -92,6 +103,10 @@ export default function WorkspaceApp() {
 
   function dispatch(command: ReturnType<typeof routeCommand>) {
     const result = executeCommand(state, command, receipts);
+    if (result.state.workspace.secretaryModalOpen && !state.workspace.secretaryModalOpen) {
+      window.localStorage.setItem(SECRETARY_COACHMARK_KEY, "seen");
+      setShowSecretaryCoachmark(false);
+    }
     setState(result.state);
     setReceipts((current) => [...current.map((receipt) => receipt.actionId === result.undoneActionId ? { ...receipt, status: "undone" as const } : receipt), ...result.receipts]);
   }
@@ -155,11 +170,18 @@ export default function WorkspaceApp() {
   const availablePower = 82640;
   function setPercent(percent: number) { setOrderQty(Math.max(1, Math.floor((availablePower * percent / 100) / selected.price))); }
   function prepareManualOrder(side = orderSide) { setOrderSide(side); action("手动准备模拟订单", "TRADE_PREPARE", { type: "PREPARE_ORDER_DRAFT", placement: "CONFIRMATION_MODAL", payload: { symbol: selected.symbol, side, quantity: orderQty, source: "manual" } }); }
+  function dismissSecretaryCoachmark() { window.localStorage.setItem(SECRETARY_COACHMARK_KEY, "dismissed"); setShowSecretaryCoachmark(false); }
+  function openSecretary(options: SecretaryLaunchOptions = {}) {
+    window.localStorage.setItem(SECRETARY_COACHMARK_KEY, "seen");
+    setShowSecretaryCoachmark(false);
+    setSecretaryLaunch({ strategy: options.strategy ?? "stop-loss", runDemo: options.runDemo ?? false, prompt: options.prompt });
+    action(options.prompt ?? "打开投资秘书", "CREATE_AGENT_CONCEPT", { type: "OPEN_SECRETARY", placement: "CONFIRMATION_MODAL", payload: options.prompt ? { prompt: options.prompt } : {} });
+  }
 
   return <main className="trading-app semantic-workspace" style={layoutStyle}>
     <DemoDataBadge />
     {feature && <FeatureInfoModal name={feature} onClose={() => setFeature(null)} />}
-    {ws.secretaryModalOpen && <SecretaryModal prompt={ws.secretaryPrompt} onClose={() => setOverlay({ secretaryModalOpen: false })} onRecord={(summary) => action("记录投资秘书状态", "PROJECT_ACTION", { type: "SAVE_TO_PROJECT", placement: "PROJECT_PANEL", payload: { memory: summary } })} />}
+    {ws.secretaryModalOpen && <SecretaryModal prompt={ws.secretaryPrompt} initialStrategy={secretaryLaunch.strategy} initialRunDemo={secretaryLaunch.runDemo} onClose={() => setOverlay({ secretaryModalOpen: false })} onRecord={(summary) => action("记录投资秘书状态", "PROJECT_ACTION", { type: "SAVE_TO_PROJECT", placement: "PROJECT_PANEL", payload: { memory: summary } })} />}
     {ws.orderDraft && ws.orderModalOpen && <OrderConfirmationModal draft={ws.orderDraft} onCancel={() => action("取消订单草稿","TRADE_PREPARE",{type:"CANCEL_ORDER_DRAFT",placement:"INLINE_CHAT_CARD"})} onConfirm={() => action("独立确认模拟订单","TRADE_PREPARE",{type:"CONFIRM_ORDER_DRAFT",placement:"INLINE_CHAT_CARD"})} />}
     {ws.projectDrawerOpen && <ProjectDrawer projects={state.projects} currentId={state.currentProjectId} onClose={() => setOverlay({projectDrawerOpen:false})} onSwitch={(id) => action("切换 Project","PROJECT_ACTION",{type:"OPEN_PROJECT",placement:"PROJECT_PANEL",payload:{projectId:id}})} />}
     {ws.researchDrawerOpen && <ResearchDrawer stock={selected} tab={ws.researchTab} onClose={() => setOverlay({researchDrawerOpen:false})} onTab={(tab) => setOverlay({researchTab:tab})} />}
@@ -185,7 +207,7 @@ export default function WorkspaceApp() {
 
     <BottomTradingDrawer expanded={tradeDrawerExpanded} height={tradeDrawerHeight} maxHeight={maxDrawerHeight} activeTab={ws.bottomTab} tabs={bottomTabs} onToggle={()=>setTradeDrawerExpanded((value)=>!value)} onHeight={setTradeDrawerExpandedHeight} onTab={(tab)=>{ action(`打开${tab}`,"NAVIGATE_VIEW",{type:"SET_BOTTOM_TAB",placement:"CENTER_CANVAS",payload:{tab}}); setTradeDrawerExpanded(true); }}><div className="table-wrap">{ws.bottomTab==="持仓"?<Positions/>:ws.bottomTab==="账户"?<Account/>:<Orders type={ws.bottomTab}/>}</div></BottomTradingDrawer>
 
-    <ChatDock context={contextCapsules} result={ws.inlineResult} receipts={receipts} onSubmit={task} onUndo={undoAction} onDismiss={dismissInline} onOpenResearch={()=>task("打开完整分析")} onClearContext={(item)=>action(`移除 ${item} 上下文`,"REFERENCE_CONTEXT",{type:"CLEAR_CONTEXT_ITEM",placement:"INLINE_CHAT_CARD",payload:{item}})} onOpenSecretary={()=>action("打开投资秘书","CREATE_AGENT_CONCEPT",{type:"OPEN_SECRETARY",placement:"CONFIRMATION_MODAL"})} onLayoutChange={setChatLayout}/>
+    <ChatDock context={contextCapsules} result={ws.inlineResult} receipts={receipts} onSubmit={task} onUndo={undoAction} onDismiss={dismissInline} onOpenResearch={()=>task("打开完整分析")} onClearContext={(item)=>action(`移除 ${item} 上下文`,"REFERENCE_CONTEXT",{type:"CLEAR_CONTEXT_ITEM",placement:"INLINE_CHAT_CARD",payload:{item}})} onOpenSecretary={openSecretary} showSecretaryCoachmark={showSecretaryCoachmark} onDismissSecretaryCoachmark={dismissSecretaryCoachmark} onLayoutChange={setChatLayout}/>
   </main>;
 }
 

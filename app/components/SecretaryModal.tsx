@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-type StrategyId = "take-profit" | "stop-loss" | "fundamental" | "earnings" | "auto-sell";
+export type StrategyId = "take-profit" | "stop-loss" | "fundamental" | "earnings" | "auto-sell";
 type NodeTone = "monitor" | "analysis" | "policy" | "risk" | "human" | "simulation" | "future";
 
 const strategies: Array<{ id: StrategyId; title: string; description: string; path: string[] }> = [
@@ -36,10 +36,10 @@ const branches = [
   ["D · 安全或权限不满足", "阻止进入执行阶段，保留证据和阻止原因。", "blocked"],
 ];
 
-export function SecretaryModal({ prompt, onClose, onRecord }: { prompt: string; onClose: () => void; onRecord: (summary: string) => void }) {
-  const [strategyId, setStrategyId] = useState<StrategyId>("stop-loss");
-  const [activeId, setActiveId] = useState("risk");
-  const [ranDemo, setRanDemo] = useState(false);
+export function SecretaryModal({ prompt, initialStrategy = "stop-loss", initialRunDemo = false, onClose, onRecord }: { prompt: string; initialStrategy?: StrategyId; initialRunDemo?: boolean; onClose: () => void; onRecord: (summary: string) => void }) {
+  const [strategyId, setStrategyId] = useState<StrategyId>(initialStrategy);
+  const [activeId, setActiveId] = useState(initialStrategy === "fundamental" ? "evidence" : initialStrategy === "auto-sell" ? "risk" : "risk");
+  const [ranDemo, setRanDemo] = useState(initialRunDemo);
   const [recorded, setRecorded] = useState(false);
   const strategy = strategies.find((item) => item.id === strategyId)!;
   const active = useMemo(() => nodes.find((node) => node.id === activeId)!, [activeId]);

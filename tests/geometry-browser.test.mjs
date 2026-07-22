@@ -1,7 +1,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -93,8 +93,7 @@ async function setViewport(width, height, mobile = false) {
     screenWidth: width, screenHeight: height,
     screenOrientation: { type: width > height ? "landscapePrimary" : "portraitPrimary", angle: width > height ? 90 : 0 },
   });
-  await cdp.send("Page.reload", { ignoreCache: true });
-  await waitFor(() => evaluate("document.readyState === 'complete' && !!document.querySelector('.chat-dock')"));
+  await reloadWorkspace();
   await new Promise((resolve) => setTimeout(resolve, 100));
 }
 
@@ -109,6 +108,30 @@ async function clickSelector(selector) {
 async function pressEnter() {
   await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
   await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+}
+
+async function pressEscape() {
+  await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+}
+
+async function reloadWorkspace() {
+  const marker = `reload-${Date.now()}-${Math.random()}`;
+  await evaluate(`document.documentElement.dataset.cdpReloadMarker=${JSON.stringify(marker)}`);
+  await cdp.send("Page.reload", { ignoreCache: true });
+  await waitFor(() => evaluate(`document.readyState === 'complete' && document.documentElement.dataset.cdpReloadMarker !== ${JSON.stringify(marker)} && !!document.querySelector('.chat-dock')`));
+}
+
+async function captureReleaseScreenshot(filename) {
+  if (process.env.CAPTURE_RELEASE_SCREENSHOTS !== "1") return;
+  const screenshot = await cdp.send("Page.captureScreenshot", {
+    format: "png",
+    fromSurface: true,
+    captureBeyondViewport: false,
+  });
+  const directory = join(process.cwd(), "docs", "screenshots");
+  await mkdir(directory, { recursive: true });
+  await writeFile(join(directory, filename), Buffer.from(screenshot.data, "base64"));
 }
 
 async function fillChat(text) {
@@ -178,6 +201,68 @@ after(async () => {
   }
 });
 
+test("secretary coachmark is one-time, accurately anchored and keyboard safe", async () => {
+  const key = "chris-trade:secretary-coachmark:v1";
+  await setViewport(1440, 900);
+  await evaluate(`localStorage.removeItem(${JSON.stringify(key)})`);
+  await reloadWorkspace();
+  await waitFor(() => evaluate("!!document.querySelector('.secretary-coachmark')"), 4_000);
+  const desktop = await evaluate(`(() => {
+    const q=s=>document.querySelector(s),r=e=>e?.getBoundingClientRect(),overlap=(a,b)=>!!(a&&b&&a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top);
+    const coach=q('.secretary-coachmark'),arrow=q('.coachmark-arrow'),entry=q('.secretary-entry'),chat=q('.chat-dock'),send=q('.send'),zone=q('.order-action-zone'),chart=q('.chart-panel'),changes=q('.ai-change-strip');
+    const cr=r(coach),ar=r(arrow),er=r(entry);
+    return {title:coach?.querySelector('h3')?.textContent,arrowDelta:Math.abs((ar.left+ar.width/2)-(er.left+er.width/2)),arrowAboveEntry:ar.bottom<=er.top+1,overlaps:{chat:overlap(cr,r(chat)),send:overlap(cr,r(send)),zone:overlap(cr,r(zone)),chart:overlap(cr,r(chart)),changes:overlap(cr,r(changes))},entryText:entry?.textContent?.trim()};
+  })()`);
+  assert.equal(desktop.title, "试试 AI 投资秘书");
+  assert.ok(desktop.arrowDelta <= 3, JSON.stringify(desktop));
+  assert.equal(desktop.arrowAboveEntry, true, JSON.stringify(desktop));
+  assert.deepEqual(desktop.overlaps, { chat: false, send: false, zone: false, chart: false, changes: false });
+  assert.match(desktop.entryText, /AI 投资秘书/);
+  await captureReleaseScreenshot("chris-trade-v10-desktop.png");
+
+  await clickSelector(".coachmark-later");
+  await waitFor(() => evaluate("!document.querySelector('.secretary-coachmark')"));
+  assert.equal(await evaluate(`localStorage.getItem(${JSON.stringify(key)})`), "dismissed");
+  assert.equal(await evaluate("document.activeElement === document.querySelector('.secretary-entry')"), true);
+  await reloadWorkspace();
+  await new Promise((resolve) => setTimeout(resolve, 900));
+  assert.equal(await evaluate("!!document.querySelector('.secretary-coachmark')"), false);
+
+  await evaluate(`localStorage.removeItem(${JSON.stringify(key)})`);
+  await reloadWorkspace();
+  await waitFor(() => evaluate("!!document.querySelector('.secretary-coachmark')"), 4_000);
+  await clickSelector(".coachmark-primary");
+  await waitFor(() => evaluate("!!document.querySelector('.secretary-modal')"));
+  const launch = await evaluate(`(() => ({strategy:document.querySelector('.strategy-grid button.active b')?.textContent,heading:document.querySelector('.decision-map h3')?.textContent,observable:document.querySelector('.observable-state')?.textContent,concept:document.querySelector('.secretary-modal')?.textContent.includes('概念演示 · 仅分析与模拟')}))()`);
+  assert.equal(launch.strategy, "基本面恶化提醒");
+  assert.match(launch.heading, /基本面恶化提醒/);
+  assert.match(launch.observable, /基本面恶化提醒 示例条件/);
+  assert.equal(launch.concept, true);
+  await clickSelector("[aria-label='关闭投资秘书']");
+  await waitFor(() => evaluate("!document.querySelector('.secretary-modal')"));
+  assert.equal(await evaluate("document.activeElement === document.querySelector('.secretary-entry')"), true);
+
+  await evaluate(`localStorage.removeItem(${JSON.stringify(key)})`);
+  await reloadWorkspace();
+  await waitFor(() => evaluate("!!document.querySelector('.secretary-coachmark')"), 4_000);
+  await pressEscape();
+  await waitFor(() => evaluate("!document.querySelector('.secretary-coachmark')"));
+  await waitFor(() => evaluate("document.activeElement === document.querySelector('.secretary-entry')"));
+
+  await setViewport(390, 844, true);
+  await evaluate(`localStorage.removeItem(${JSON.stringify(key)})`);
+  await reloadWorkspace();
+  await waitFor(() => evaluate("!!document.querySelector('.secretary-coachmark')"), 4_000);
+  const mobile = await evaluate(`(() => { const q=s=>document.querySelector(s),r=e=>e?.getBoundingClientRect(),o=(a,b)=>!!(a&&b&&a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top),c=r(q('.secretary-coachmark')); return {entry:q('.secretary-entry')?.textContent?.replace(/\\s+/g,''),overflow:document.documentElement.scrollWidth-innerWidth,overlaps:{chat:o(c,r(q('.chat-dock'))),buy:o(c,r(q('[data-testid=order-buy]'))),sell:o(c,r(q('[data-testid=order-sell]')))}}; })()`);
+  assert.match(mobile.entry, /AI秘书/);
+  assert.notEqual(mobile.entry, "✦");
+  assert.equal(mobile.overflow, 0);
+  assert.deepEqual(mobile.overlaps, { chat: false, buy: false, sell: false });
+  await captureReleaseScreenshot("chris-trade-v10-mobile.png");
+  await pressEscape();
+  await waitFor(() => evaluate("!document.querySelector('.secretary-coachmark')"));
+});
+
 test("1440×900 and 1280×720 preserve chart, chat and order geometry", async () => {
   for (const [width, height] of [[1440, 900], [1280, 720]]) {
     await setViewport(width, height);
@@ -190,8 +275,7 @@ test("1440×900 and 1280×720 preserve chart, chat and order geometry", async ()
     await clickSelector("[data-testid='order-buy']");
     await waitFor(() => evaluate("!!document.querySelector('[data-overlay=order]')"));
     assert.equal(await evaluate("getComputedStyle(document.querySelector('[data-overlay=order]')).zIndex"), "120");
-    await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
-    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await pressEscape();
     await waitFor(() => evaluate("!document.querySelector('[data-overlay=order]')"));
 
     await clickSelector(".drawer-toggle");

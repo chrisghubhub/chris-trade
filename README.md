@@ -1,101 +1,67 @@
-# Chris Trade Demo
+# Chris Trade
 
-AI-native 股票交易工作区概念 Demo。Chat 是控制面，行情、生成分析、Project、投资秘书与模拟订单是可观察的工作面；不连接真实券商或真实大模型 API。
+Chris Trade 是一个 AI-native 股票交易工作区概念 Demo：Chat 是统一控制面，行情、生成分析、Project、AI 投资秘书与模拟订单是可观察、可撤销、需要用户确认的工作面。
 
-## Prerequisites
+**正式 Demo：** https://chrisghubhub.github.io/chris-trade/
 
-- Node.js `>=22.13.0`
-- Microsoft Edge 或 Google Chrome（仅用于轻量真实浏览器几何测试）
+![Chris Trade AI Native Trading Workspace](public/og.png)
 
-## Quick Start
+## 明星功能：AI 投资秘书
 
-```powershell
-pnpm install
+AI 投资秘书把持续监控、策略条件、证据分析、风险校验和人工确认组织为一条可解释的决策路径：
+
+`Prompt → Policy → Agent → Observable State`
+
+- 支持止盈、止损、财报监控、基本面恶化和自动卖出概念策略；
+- 展示监控、信号、证据、分析、策略、风险、通知、人工确认和模拟订单节点；
+- 每个节点可查看触发时间、证据、判断、风险结果和下一步；
+- “无人值守自动执行”明确标记为未来能力 / P2 / 当前不可用。
+
+## 核心能力
+
+- Chat Intent：股票/中文名跳转、周期切换、原因分析、复合命令和上下文指代；
+- Project：Saved Views、Pinned Views、Notes、Tracking Tasks 和 Since last visit；
+- 页面级与定向 Undo；
+- 2–4 个标的比较，以及三标的最近四季度业务序列；
+- 传统行情、K线、MACD、RSI、盘口、资金和订单草稿路径；
+- 独立模拟订单确认 Modal；
+- 桌面端、平板、手机竖屏和手机横屏响应式布局。
+
+## 本地运行
+
+要求 Node.js `>=22.13.0`、pnpm，以及 Microsoft Edge 或 Google Chrome（浏览器几何测试使用）。
+
+```bash
+pnpm install --frozen-lockfile
 pnpm dev
+```
+
+## 质量检查
+
+```bash
+pnpm typecheck
+pnpm lint
 pnpm test
+pnpm build:pages
 ```
 
-`pnpm test` 会先执行生产构建，再运行 Intent/状态测试、SSR 品牌测试和基于系统浏览器的真实几何测试，不依赖预先手动 build。
+`pnpm test` 自带 Production build，并运行 Intent、状态、SSR 品牌和真实浏览器几何测试，不依赖预先手动构建。`pnpm build:pages` 生成带项目 base path、`.nojekyll` 和刷新回退页的 `out/` 静态产物。
 
-This starter does not use `wrangler.jsonc`.
+## 技术栈
 
-## Included Shape
+- React 19、Next.js 16、TypeScript；
+- Vinext / Vite 用于原 Sites 构建；
+- Next 静态导出用于 GitHub Pages；
+- CSS 响应式布局、ResizeObserver、localStorage；
+- Node Test Runner + Chrome DevTools Protocol 几何测试；
+- GitHub Actions CI 与 Pages 部署。
 
-- edit site code under `app/`
-- `.openai/hosting.json` declares optional Sites D1 and R2 bindings
-- `vite.config.ts` simulates declared bindings for local development
-- `db/schema.ts` starts intentionally empty
-- `examples/d1/` contains an optional D1 example surface
-- `drizzle.config.ts` supports local migration generation when needed
+## 真实性边界
 
-## Workspace Auth Headers
-
-OpenAI workspace sites can read the current user's email from
-`oai-authenticated-user-email`.
-
-SIWC-authenticated workspace sites may also receive
-`oai-authenticated-user-full-name` when the user's SIWC profile has a non-empty
-`name` claim. The full-name value is percent-encoded UTF-8 and is accompanied by
-`oai-authenticated-user-full-name-encoding: percent-encoded-utf-8`.
-
-Treat the full name as optional and fall back to email when it is absent:
-
-```tsx
-import { headers } from "next/headers";
-
-export default async function Home() {
-  const requestHeaders = await headers();
-  const email = requestHeaders.get("oai-authenticated-user-email");
-  const encodedFullName = requestHeaders.get("oai-authenticated-user-full-name");
-  const fullName =
-    encodedFullName &&
-    requestHeaders.get("oai-authenticated-user-full-name-encoding") ===
-      "percent-encoded-utf-8"
-      ? decodeURIComponent(encodedFullName)
-      : null;
-
-  const displayName = fullName ?? email;
-  // ...
-}
-```
-
-## Optional Dispatch-Owned ChatGPT Sign-In
-
-Import the ready-to-use helpers from `app/chatgpt-auth.ts` when the site needs
-optional or required ChatGPT sign-in:
-
-- Use `getChatGPTUser()` for optional signed-in UI.
-- Use `requireChatGPTUser(returnTo)` for server-rendered pages that should send
-  anonymous visitors through Sign in with ChatGPT.
-- Use `chatGPTSignInPath(returnTo)` and `chatGPTSignOutPath(returnTo)` for
-  browser links or actions.
-- Pass a same-origin relative `returnTo` path for the destination after sign-in
-  or sign-out. The helper validates and safely encodes it.
-- Mark protected pages with `export const dynamic = "force-dynamic"` because
-  they depend on per-request identity headers.
-
-Dispatch owns `/signin-with-chatgpt`, `/signout-with-chatgpt`, `/callback`, the
-OAuth cookies, and identity header injection. Do not implement app routes for
-those reserved paths. Routes that do not import and call the helper remain
-anonymous-compatible.
-
-SIWC establishes identity only; it does not prove workspace membership. Use the
-Sites hosting platform's access policy controls for workspace-wide restrictions,
-or enforce explicit server-side membership or allowlist checks.
-
-Use SIWC for account pages, user-specific dashboards, saved records, and write
-actions tied to the current ChatGPT user. Leave public content anonymous.
-
-## Useful Commands
-
-- `pnpm dev`: 启动本地开发
-- `pnpm build`: 验证 production build
-- `pnpm typecheck`: TypeScript 检查
-- `pnpm lint`: ESLint 检查
-- `pnpm test`: 从干净构建开始运行全部状态、渲染和真实浏览器几何测试
-- `pnpm preview:local -- 3011`: 预览已构建版本
-
-## Learn More
-
-- [vinext Documentation](https://github.com/cloudflare/vinext)
-- [Drizzle D1 Guide](https://orm.drizzle.team/docs/get-started/d1-new)
+- 不接实时行情或实时新闻；
+- 不接真实大模型 API；
+- 不接真实券商；
+- 不声称后台 Agent 正在持续运行；
+- 所有订单仅为模拟草稿和模拟确认；
+- 示例数据、证据和管理层表述均明确标记为 Demo；
+- 本项目不构成投资建议，也不承诺任何投资收益。

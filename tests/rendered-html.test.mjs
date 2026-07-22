@@ -15,21 +15,30 @@ test("server-renders the semantic trading workspace", async () => {
   assert.match(html, /Chris Trade · AI Native Trading Workspace/);
   assert.match(html, /DEMO · 模拟数据/);
   assert.match(html, /Chris Trade 语义控制层/);
+  assert.match(html, /AI 投资秘书/);
+  assert.match(html, /让 AI 投资秘书监控 NVDA 基本面变化/);
   assert.match(html, /模拟行情/);
   assert.doesNotMatch(html, /Your site is taking shape|react-loading-skeleton/);
 });
 
 test("source is split into router, executor and task components", async () => {
-  const [page, app, router, executor, chat] = await Promise.all([
+  const [page, app, router, executor, chat, nextConfig, pagesWorkflow] = await Promise.all([
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/WorkspaceApp.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/lib/intent-router.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/lib/action-executor.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/components/ChatDock.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../next.config.ts", import.meta.url), "utf8"),
+    readFile(new URL("../.github/workflows/pages.yml", import.meta.url), "utf8"),
   ]);
   assert.match(page, /WorkspaceApp/); assert.match(app, /executeCommand/);
   assert.match(router, /COMPARE_SECURITIES/); assert.match(executor, /UNDO_ACTION_BY_ID/);
   assert.match(chat, /focused|expanded/);
+  assert.match(chat, /试试 AI 投资秘书/);
+  assert.match(app, /chris-trade:secretary-coachmark:v1/);
+  assert.match(nextConfig, /output: "export"/);
+  assert.match(nextConfig, /basePath/);
+  assert.match(pagesWorkflow, /actions\/deploy-pages@v4/);
   assert.doesNotMatch(app, /全局搜索/);
   assert.doesNotMatch(app, />Argus</);
 });

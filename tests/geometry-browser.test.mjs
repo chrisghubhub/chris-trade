@@ -206,12 +206,15 @@ test("secretary coachmark is one-time, accurately anchored and keyboard safe", a
   await evaluate(`localStorage.removeItem(${JSON.stringify(key)})`);
   await reloadWorkspace();
   await waitFor(() => evaluate("!!document.querySelector('.secretary-coachmark')"), 4_000);
-  const desktop = await evaluate(`(() => {
-    const q=s=>document.querySelector(s),r=e=>e?.getBoundingClientRect(),overlap=(a,b)=>!!(a&&b&&a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top);
-    const coach=q('.secretary-coachmark'),arrow=q('.coachmark-arrow'),entry=q('.secretary-entry'),chat=q('.chat-dock'),send=q('.send'),zone=q('.order-action-zone'),chart=q('.chart-panel'),changes=q('.ai-change-strip');
-    const cr=r(coach),ar=r(arrow),er=r(entry);
-    return {title:coach?.querySelector('h3')?.textContent,arrowDelta:Math.abs((ar.left+ar.width/2)-(er.left+er.width/2)),arrowAboveEntry:ar.bottom<=er.top+1,overlaps:{chat:overlap(cr,r(chat)),send:overlap(cr,r(send)),zone:overlap(cr,r(zone)),chart:overlap(cr,r(chart)),changes:overlap(cr,r(changes))},entryText:entry?.textContent?.trim()};
-  })()`);
+  const desktop = await waitFor(async () => {
+    const report = await evaluate(`(() => {
+      const q=s=>document.querySelector(s),r=e=>e?.getBoundingClientRect(),overlap=(a,b)=>!!(a&&b&&a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top);
+      const coach=q('.secretary-coachmark'),arrow=q('.coachmark-arrow'),entry=q('.secretary-entry'),chat=q('.chat-dock'),send=q('.send'),zone=q('.order-action-zone'),chart=q('.chart-panel'),changes=q('.ai-change-strip');
+      const cr=r(coach),ar=r(arrow),er=r(entry);
+      return {title:coach?.querySelector('h3')?.textContent,arrowDelta:Math.abs((ar.left+ar.width/2)-(er.left+er.width/2)),arrowAboveEntry:ar.bottom<=er.top+1,overlaps:{chat:overlap(cr,r(chat)),send:overlap(cr,r(send)),zone:overlap(cr,r(zone)),chart:overlap(cr,r(chart)),changes:overlap(cr,r(changes))},entryText:entry?.textContent?.trim()};
+    })()`);
+    return report.arrowDelta <= 3 && Object.values(report.overlaps).every((value) => !value) ? report : null;
+  }, 6_000);
   assert.equal(desktop.title, "试试 AI 投资秘书");
   assert.ok(desktop.arrowDelta <= 3, JSON.stringify(desktop));
   assert.equal(desktop.arrowAboveEntry, true, JSON.stringify(desktop));

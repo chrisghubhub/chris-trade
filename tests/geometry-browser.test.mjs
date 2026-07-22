@@ -116,10 +116,9 @@ async function pressEscape() {
 }
 
 async function reloadWorkspace() {
-  const marker = `reload-${Date.now()}-${Math.random()}`;
-  await evaluate(`document.documentElement.dataset.cdpReloadMarker=${JSON.stringify(marker)}`);
-  await cdp.send("Page.reload", { ignoreCache: true });
-  await waitFor(() => evaluate(`document.readyState === 'complete' && document.documentElement.dataset.cdpReloadMarker !== ${JSON.stringify(marker)} && !!document.querySelector('.chat-dock')`));
+  const navigationToken = `reload-${Date.now()}-${Math.random()}`;
+  await cdp.send("Page.navigate", { url: `http://127.0.0.1:${previewPort}/?test-navigation=${encodeURIComponent(navigationToken)}` });
+  await waitFor(() => evaluate(`document.readyState === 'complete' && location.search.includes(${JSON.stringify(navigationToken)}) && !!document.querySelector('.chat-dock')`));
 }
 
 async function captureReleaseScreenshot(filename) {

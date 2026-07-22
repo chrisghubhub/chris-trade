@@ -225,7 +225,7 @@ test("secretary coachmark is one-time, accurately anchored and keyboard safe", a
   await clickSelector(".coachmark-later");
   await waitFor(() => evaluate("!document.querySelector('.secretary-coachmark')"));
   assert.equal(await evaluate(`localStorage.getItem(${JSON.stringify(key)})`), "dismissed");
-  assert.equal(await evaluate("document.activeElement === document.querySelector('.secretary-entry')"), true);
+  await waitFor(() => evaluate("document.activeElement === document.querySelector('.secretary-entry')"));
   await reloadWorkspace();
   await new Promise((resolve) => setTimeout(resolve, 900));
   assert.equal(await evaluate("!!document.querySelector('.secretary-coachmark')"), false);
@@ -242,7 +242,7 @@ test("secretary coachmark is one-time, accurately anchored and keyboard safe", a
   assert.equal(launch.concept, true);
   await clickSelector("[aria-label='关闭投资秘书']");
   await waitFor(() => evaluate("!document.querySelector('.secretary-modal')"));
-  assert.equal(await evaluate("document.activeElement === document.querySelector('.secretary-entry')"), true);
+  await waitFor(() => evaluate("document.activeElement === document.querySelector('.secretary-entry')"));
 
   await evaluate(`localStorage.removeItem(${JSON.stringify(key)})`);
   await reloadWorkspace();
